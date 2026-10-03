@@ -325,8 +325,9 @@ def solar_dimming(years: float = 60.0, growth_rate: float = 0.35,
 
     Returns:
         DataFrame se sloupci ``t``, ``astrophage``, ``taumoeba``,
-        ``luminosity`` (podíl dnešní svítivosti), ``temperature_k`` a
-        ``temperature_change`` [K].
+        ``luminosity`` (podíl dnešní svítivosti), ``temperature_k`` [K],
+        ``temperature_c`` (průměrná teplota Země [°C]) a ``temperature_change``
+        (změna teploty; v K i °C je číselně stejná).
 
     Example:
         >>> df = solar_dimming(release_year=None)
@@ -360,6 +361,7 @@ def solar_dimming(years: float = 60.0, growth_rate: float = 0.35,
         "taumoeba": state[:, 1],
         "luminosity": luminosity,
         "temperature_k": EARTH_BASE_TEMPERATURE_K + change,
+        "temperature_c": EARTH_BASE_TEMPERATURE_K + change - 273.15,
         "temperature_change": change,
     })
 

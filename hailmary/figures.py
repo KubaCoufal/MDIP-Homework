@@ -226,6 +226,69 @@ def _style_scene(fig: go.Figure, height: int, uirevision: str) -> None:
     )
 
 
+SKY_HEIGHT = 620
+
+
+def sky_figure() -> go.Figure:
+    """Pohled z lodi: obloha, jak ji vidí posádka (relativistická aberace a Dopplerův jev).
+
+    Polární graf: střed = přímo ve směru letu, okraj = přímo za lodí,
+    vzdálenost od středu = úhel od směru letu (0–180°), úhel kolem středu =
+    azimut kolem směru letu. Python vytvoří jen prázdné stopy a vzhled; polohy,
+    barvy a jasnosti hvězd podle aktuální rychlosti doplňuje JavaScript
+    (``assets/clientside.js``) při každém posunu hodin mise.
+
+    Pořadí stop (spoléhá na něj JavaScript):
+        0 hvězdy tak, jak je vidí posádka · 1 polohy bez relativity (skryté v legendě) ·
+        2 popisky vybraných hvězd
+
+    Returns:
+        Figure s polárním grafem na tmavém pozadí.
+    """
+    fig = go.Figure()
+    fig.add_trace(go.Scatterpolar(r=[], theta=[], mode="markers", name="Hvězdy (pohled posádky)",
+                                  marker=dict(line=dict(width=0)), hovertemplate="%{text}<extra></extra>"))
+    fig.add_trace(go.Scatterpolar(r=[], theta=[], mode="markers", name="Polohy bez relativity",
+                                  visible="legendonly", hoverinfo="skip",
+                                  marker=dict(size=5, color="rgba(0,0,0,0)",
+                                              line=dict(color=theme.MUTED, width=1))))
+    fig.add_trace(go.Scatterpolar(r=[], theta=[], mode="text", showlegend=False, hoverinfo="skip",
+                                  textposition="top center", textfont=dict(color=theme.INK, size=12)))
+    fig.update_layout(
+        height=SKY_HEIGHT, margin=dict(l=40, r=40, t=30, b=30), uirevision="sky",
+        paper_bgcolor=theme.SURFACE,
+        legend=dict(orientation="h", y=-0.02, yanchor="top", x=0.5, xanchor="center"),
+        polar=dict(
+            bgcolor="#050507",
+            radialaxis=dict(range=[0, 180], tickvals=[30, 60, 90, 120, 150, 180],
+                            ticktext=["30°", "60°", "90° (bok)", "120°", "150°", "180° (za lodí)"],
+                            gridcolor="#24242a", linecolor="#24242a", tickfont=dict(color=theme.MUTED, size=11),
+                            angle=90, tickangle=90),
+            angularaxis=dict(showticklabels=False, gridcolor="#1c1c22", linecolor="#24242a", ticks=""),
+        ),
+    )
+    return fig
+
+
+def aberration_figure() -> go.Figure:
+    """Křivka aberace: skutečný úhel hvězdy od směru letu → úhel, pod kterým ji vidí posádka.
+
+    Úhlopříčka odpovídá lodi v klidu. Křivku pro aktuální rychlost doplňuje
+    JavaScript (stopa 0); stopa 1 je referenční úhlopříčka.
+    """
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=[], y=[], mode="lines", name="Při aktuální rychlosti",
+                             line=dict(color=theme.ENTITY_COLORS["hail_mary"], width=2),
+                             hovertemplate="skutečně %{x:.0f}° → vidí %{y:.1f}°<extra></extra>"))
+    fig.add_trace(go.Scatter(x=[0, 180], y=[0, 180], mode="lines", name="Loď v klidu",
+                             line=dict(color=theme.MUTED, width=1, dash="dash"), hoverinfo="skip"))
+    fig.update_layout(title="Kam se posunou hvězdy na obloze",
+                      xaxis=dict(title="Skutečný úhel od směru letu [°]", range=[0, 180], dtick=30),
+                      yaxis=dict(title="Úhel, pod kterým ji vidí posádka [°]", range=[0, 180], dtick=30),
+                      height=360, uirevision="aberration")
+    return fig
+
+
 GRAVITY_HEIGHT = 330
 
 
@@ -581,15 +644,17 @@ def solar_figure(with_taumoeba: pd.DataFrame, without: pd.DataFrame,
     """
     c_astro, c_tau = theme.ENTITY_COLORS["astrophage"], theme.ENTITY_COLORS["taumoeba"]
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12,
-                        subplot_titles=("Svítivost Slunce [% dnešní hodnoty]", "Změna teploty Země [K]"))
+                        subplot_titles=("Svítivost Slunce [% dnešní hodnoty]", "Změna průměrné teploty Země [°C]"))
     for df, name, color, show in ((without, "Bez zásahu", c_astro, True),
                                   (with_taumoeba, "S taumébou", c_tau, True)):
         fig.add_trace(go.Scatter(x=df["t"], y=df["luminosity"] * 100, name=name, legendgroup=name,
                                  line=dict(color=color, width=2), showlegend=show,
                                  hovertemplate=f"{name}: %{{y:.2f}} %<extra></extra>"), row=1, col=1)
         fig.add_trace(go.Scatter(x=df["t"], y=df["temperature_change"], name=name, legendgroup=name,
+                                 customdata=df["temperature_c"],
                                  line=dict(color=color, width=2), showlegend=False,
-                                 hovertemplate=f"{name}: %{{y:.2f}} K<extra></extra>"), row=2, col=1)
+                                 hovertemplate=f"{name}: %{{y:.2f}} °C (průměr %{{customdata:.1f}} °C)"
+                                               "<extra></extra>"), row=2, col=1)
     shapes = []
     if release_year is not None:
         shapes.append(dict(type="line", xref="x", yref="paper", x0=release_year, x1=release_year,

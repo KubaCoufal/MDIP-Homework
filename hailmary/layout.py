@@ -158,6 +158,47 @@ def _map_tab() -> dcc.Tab:
                    ], className="map-layout"))
 
 
+def _sky_tab() -> dcc.Tab:
+    """Záložka „Pohled z lodi“: obloha zkreslená relativistickou aberací a Dopplerovým jevem."""
+    side = html.Div([
+        html.H3("Rozsah pohledu"),
+        dcc.RadioItems(id="sky-range", value=180, className="radio stacked", options=[
+            {"label": " Celá obloha (180°)", "value": 180},
+            {"label": " Předních 45°", "value": 45},
+            {"label": " Předních 10°", "value": 10},
+        ]),
+        html.H3("Co posádka vidí"),
+        dcc.Markdown(id="sky-facts", className="gravity-list"),
+        html.H3("Jak to funguje"),
+        dcc.Markdown("""
+Světlo hvězd přilétá k lodi, která se pohybuje téměř rychlostí světla. Z pohledu posádky
+proto přichází **více zepředu** (relativistická aberace):
+cos θ′ = (cos θ + β) / (1 + β cos θ).
+
+Hvězdy vpředu mají vyšší frekvenci – jsou **modřejší a jasnější**, hvězdy vzadu
+**červenější a slabší** (Dopplerův jev, faktor D = 1 / (γ (1 − β cos θ))).
+Barva bodu odpovídá posunuté teplotě T′ = D · T, velikost posunuté jasnosti.
+
+Zkuste spustit přehrávání: při zrychlování se obloha stahuje dopředu, po obratu se
+zase rozevírá. Polohy bez relativity zapnete v legendě grafu.
+""", className="field-hint"),
+    ], className="side-panel")
+    return dcc.Tab(label="Pohled z lodi", value="sky", className="tab", selected_className="tab--selected",
+                   children=html.Div([
+                       html.Div([
+                           html.Div([dcc.Graph(id="sky", figure=figures.sky_figure(),
+                                               config={"displaylogo": False}),
+                                     html.P("Střed = přímo vpřed, okraj = přímo za lodí. Hvězdy jsou "
+                                            "kreslené z polohy lodi v aktuálním čase mise.",
+                                            className="note")], className="card"),
+                           side,
+                       ], className="sky-layout"),
+                       _graph_card("aberration", "Úhlopříčka = loď v klidu. Čím rychleji loď letí, tím víc "
+                                   "se křivka ohýbá: hvězda skutečně 90° stranou je vidět skoro vpředu.",
+                                   figure=figures.aberration_figure()),
+                   ]))
+
+
 def _graph_card(graph_id: str, note: str | None = None, figure=None) -> html.Div:
     """Karta s grafem a nepovinnou poznámkou pod ním.
 
@@ -455,8 +496,12 @@ def build_layout(catalog: pd.DataFrame, catalog_warnings: list[str]) -> html.Div
                   _kpi("kpi-distance", "Uraženo"), _kpi("kpi-mass", "Hmotnost lodi")],
                  className="kpi-row"),
         html.Div(id="trip-alerts"),
+        # Rockyho radost při příletu na Erid (zobrazí ji clientside callback hodin mise).
+        html.Div([html.Div("♫ Amaze! Amaze! Amaze! ♫", className="amaze-title"),
+                  html.Div("Hail Mary dorazila k Eridu. Rocky má radost.", className="amaze-sub")],
+                 id="amaze", className="amaze", role="status", **{"aria-live": "polite"}),
         dcc.Tabs(id="tabs", value="map", className="tabs", children=[
-            _map_tab(), _relativity_tab(), _propulsion_tab(), _astrophage_tab(catalog),
+            _map_tab(), _sky_tab(), _relativity_tab(), _propulsion_tab(), _astrophage_tab(catalog),
             _data_tab(catalog, catalog_warnings),
         ]),
         html.Footer("Semestrální projekt MDIP · Python, Plotly, Dash · data HYG v4.1 (CC BY-SA 4.0)",

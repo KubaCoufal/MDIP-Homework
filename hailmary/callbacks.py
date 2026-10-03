@@ -39,7 +39,7 @@ from .propulsion import fuel_flow_kg_s
 from .relativity import state_at_earth_time
 from .stars import CatalogError, SPECTRAL_LABELS, from_store, parse_upload, star_by_id, to_store
 
-TAB_VALUES = {"map", "relativity", "propulsion", "astrophage", "data"}
+TAB_VALUES = {"map", "sky", "relativity", "propulsion", "astrophage", "data"}
 
 # Pomocné trasy na mapě: (klíč vrstvy, popisek, odkud, kam, styl čáry).
 EXTRA_ROUTES = [
@@ -199,11 +199,20 @@ def register_callbacks(app: Dash) -> None:
                     [positions[leg.destination_id].tolist() for leg in legs if leg.kind == "travel"]
         waypoint_x = [0.0] + list(np.cumsum([r.distance_ly for r in results if r.kind == "travel"]))
         stored_legs = leg_results_to_store(results)
+        # Směr letu každé etapy (pro pohled z lodi); pobyt přebírá směr následující etapy.
+        travel_dirs = [(positions[leg.destination_id] - positions[leg.origin_id]) for leg in legs]
+        leg_dirs = []
+        for i, leg in enumerate(legs):
+            candidates = [j for j in list(range(i, len(legs))) + list(range(i - 1, -1, -1))
+                          if legs[j].kind == "travel"]
+            d = travel_dirs[candidates[0]]
+            leg_dirs.append((d / np.linalg.norm(d)).tolist())
         store = {
             "columns": trajectory.to_dict("list"),
             "legs": stored_legs,
             "waypoints": waypoints,
             "waypoint_x": waypoint_x,
+            "leg_dirs": leg_dirs,
             "total_distance_ly": waypoint_x[-1],
             "dry_mass_kg": dry_kg,
             "first_fuel_kg": next((leg.fuel_kg for leg in legs if leg.kind == "travel"), None),
@@ -289,8 +298,9 @@ def register_callbacks(app: Dash) -> None:
         Output("kpi-distance", "children"), Output("kpi-distance-sub", "children"),
         Output("kpi-mass", "children"), Output("kpi-mass-sub", "children"),
         Output("clock-readout", "children"), Output("gravity-list", "children"),
+        Output("sky-facts", "children"), Output("amaze", "className"),
         Input("clock", "value"), Input("trajectory-store", "data"), Input("tabs", "value"),
-        Input("catalog-store", "data"),
+        Input("catalog-store", "data"), Input("sky-range", "value"),
     )
     app.clientside_callback(
         ClientsideFunction(namespace="hailmary", function_name="togglePlay"),

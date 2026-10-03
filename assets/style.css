@@ -140,6 +140,7 @@ h3 { color: var(--ink); font-size: 13px; margin: 16px 0 6px; font-weight: 600;
 /* Mapa | gravitační kompas | ovládání mapy */
 .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px 260px; gap: 12px; padding-top: 12px; }
 .gravity-panel { padding-bottom: 10px; }
+.sky-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; padding-top: 12px; }
 .gravity-list table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 4px 0; }
 .gravity-list th { color: var(--muted); font-weight: 600; text-align: left; border-bottom: 1px solid var(--axis); padding: 2px 6px 2px 0; }
 .gravity-list td { padding: 2px 6px 2px 0; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
@@ -183,6 +184,20 @@ h3 { color: var(--ink); font-size: 13px; margin: 16px 0 6px; font-weight: 600;
 .badge-info { border-color: var(--axis); color: var(--ink-2); }
 @media (max-width: 640px) { .legs-table .muted { display: none; } }
 
+/* Rockyho „Amaze! Amaze! Amaze!“ při příletu na Erid */
+.amaze { position: fixed; left: 50%; top: 24px; transform: translate(-50%, -140%); z-index: 1000;
+         background: var(--surface-2); border: 1px solid var(--warning); border-radius: 14px;
+         padding: 14px 26px; text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+         opacity: 0; pointer-events: none; transition: transform 0.45s ease, opacity 0.45s ease; }
+.amaze--show { transform: translate(-50%, 0); opacity: 1; }
+.amaze-title { color: var(--ink); font-size: 28px; font-weight: 750; letter-spacing: 0.02em; }
+.amaze--show .amaze-title { animation: amaze-bounce 0.9s ease-in-out 3; }
+.amaze-sub { color: var(--ink-2); font-size: 14px; margin-top: 2px; }
+@keyframes amaze-bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .amaze, .amaze--show .amaze-title { transition: none; animation: none; }
+}
+
 .footer { color: var(--muted); font-size: 12px; text-align: center; padding: 24px 0 8px; }
 
 /* Tablet */
@@ -192,7 +207,7 @@ h3 { color: var(--ink); font-size: 13px; margin: 16px 0 6px; font-weight: 600;
 }
 @media (max-width: 1100px) {
   .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .map-layout, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .map-layout, .grid-2, .sky-layout { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Telefon */

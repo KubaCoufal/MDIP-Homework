@@ -23,6 +23,18 @@
     var GRAVITY_MAX_ARROWS = 8;
     var SPHERE_EYE_DISTANCE = 1.45;         // koule přebírá jen SMĚR pohledu, ne přiblížení
 
+    // Pohled z lodi
+    var PARSEC_LY = 3.261563777;
+    var ERID_ID = 19799;                    // 40 Eridani A – domov Rockyho
+    // Teplota podle spektrální třídy, když chybí barevný index B−V.
+    var CLASS_TEMPERATURE = { O: 30000, B: 15000, A: 9000, F: 6800, G: 5600, K: 4400, M: 3200,
+                              D: 10000, "?": 5000 };
+    var SKY_LABELS = { 0: "Slunce", 8087: "Tau Ceti", 19799: "Erid", 71456: "α Centauri",
+                       32263: "Sírius", 16496: "ε Eridani" };
+    var SKY_TICKS = { 180: [[30, 60, 90, 120, 150, 180], ["30°", "60°", "90° (bok)", "120°", "150°", "180° (za lodí)"]],
+                      45: [[10, 20, 30, 40], ["10°", "20°", "30°", "40°"]],
+                      10: [[2, 4, 6, 8, 10], ["2°", "4°", "6°", "8°", "10°"]] };
+
     // ---- formátování česky (stejná pravidla jako hailmary/formatting.py) ----
     function fmtNumber(value, decimals) {
         if (value === null || value === undefined || isNaN(value)) { return "–"; }
@@ -111,8 +123,8 @@
         // Katalog se převede jen jednou (dokud se nezmění odkaz na data ve Store).
         if (records !== starCache.ref) {
             starCache = { ref: records, stars: (records || []).map(function (r) {
-                return { name: r.name, x: r.x_ly, y: r.y_ly, z: r.z_ly, m: r.mass_sun || 0,
-                         cls: r.spectral_class };
+                return { id: r.hyg_id, name: r.name, x: r.x_ly, y: r.y_ly, z: r.z_ly,
+                         m: r.mass_sun || 0, cls: r.spectral_class, ci: r.color_index, M: r.abs_mag };
             }) };
         }
         return starCache.stars;
@@ -186,6 +198,123 @@
                "| Hvězda | Tah (pm/s²) | Vůči nejsilnější |\n|---|---:|---:|\n" + rows.join("\n");
     }
 
+    // ---- pohled z lodi: relativistická aberace a Dopplerův jev ----
+    function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    function unit(a) { var n = Math.sqrt(dot(a, a)) || 1; return [a[0] / n, a[1] / n, a[2] / n]; }
+    function clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
+
+    /** Povrchová teplota z barevného indexu B−V (Ballesteros 2012), jinak podle třídy. */
+    function temperature(st) {
+        if (st.ci === null || st.ci === undefined || isNaN(st.ci)) { return CLASS_TEMPERATURE[st.cls] || 5000; }
+        var bv = clamp(st.ci, -0.4, 2.0);
+        return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+    }
+
+    /** Barva černého tělesa dané teploty (aproximace T. Hellanda, 1 000–40 000 K). */
+    function blackbodyColor(T) {
+        var t = clamp(T, 1000, 40000) / 100, r, g, b;
+        if (t <= 66) {
+            r = 255;
+            g = 99.4708025861 * Math.log(t) - 161.1195681661;
+            b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+        } else {
+            r = 329.698727446 * Math.pow(t - 60, -0.1332047592);
+            g = 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+            b = 255;
+        }
+        var fade = T < 1500 ? Math.max(0.35, T / 1500) : 1;   // pod 1 500 K hvězda tmavne do červena
+        return "rgb(" + [r, g, b].map(function (c) { return Math.round(clamp(c, 0, 255) * fade); }).join(",") + ")";
+    }
+
+    /** Úhel (ve stupních), pod kterým posádka vidí bod, který je skutečně pod úhlem theta od směru letu. */
+    function aberrated(thetaDeg, beta) {
+        var c = Math.cos(thetaDeg * Math.PI / 180);
+        return Math.acos(clamp((c + beta) / (1 + beta * c), -1, 1)) * 180 / Math.PI;
+    }
+
+    /**
+     * Obloha z lodi v okamžiku s: pro každou hvězdu skutečný a viditelný úhel od směru
+     * letu, azimut, Dopplerův faktor, posunutou teplotu (barvu) a jasnost.
+     */
+    function skyAt(stars, s, dir) {
+        var beta = s.beta, gamma = s.gamma, v = unit(dir);
+        var e1 = cross([0, 0, 1], v);
+        e1 = Math.sqrt(dot(e1, e1)) > 1e-6 ? unit(e1) : [1, 0, 0];
+        var e2 = cross(v, e1);
+        var out = { stars: [], omitted: [], beta: beta, gamma: gamma };
+        stars.forEach(function (st) {
+            var d = [st.x - s.px, st.y - s.py, st.z - s.pz], r = Math.sqrt(dot(d, d));
+            if (r < 1e-9) { out.omitted.push(st.name); return; }   // loď stojí přímo u hvězdy
+            var n = [d[0] / r, d[1] / r, d[2] / r], c = clamp(dot(n, v), -1, 1);
+            var D = 1 / (gamma * (1 - beta * c));
+            var T = temperature(st), mAbs = (st.M === null || isNaN(st.M)) ? 10 : st.M;
+            var mApp = mAbs + 5 * Math.log10(Math.max(r, AU_LY) / PARSEC_LY) - 5;
+            out.stars.push({
+                id: st.id, name: st.name,
+                theta: Math.acos(c) * 180 / Math.PI,
+                thetaSeen: Math.acos(clamp((c + beta) / (1 + beta * c), -1, 1)) * 180 / Math.PI,
+                phi: Math.atan2(dot(n, e2), dot(n, e1)) * 180 / Math.PI,
+                D: D, T: T, Tseen: T * D, mSeen: mApp - 10 * Math.log10(D)
+            });
+        });
+        return out;
+    }
+
+    function drawSky(sky, range) {
+        var gd = plotDiv("sky");
+        if (!gd || !sky) { return; }
+        var r0 = [], th0 = [], size = [], color = [], hover = [], rRest = [], thRest = [];
+        var rLab = [], thLab = [], lab = [];
+        sky.stars.forEach(function (p) {
+            r0.push(p.thetaSeen); th0.push(p.phi);
+            rRest.push(p.theta); thRest.push(p.phi);
+            size.push(clamp(13 - 1.5 * p.mSeen, 2.5, 20));
+            color.push(blackbodyColor(p.Tseen));
+            hover.push("<b>" + p.name + "</b><br>skutečně " + fmtNumber(p.theta, 1) + "° od směru letu" +
+                       " → posádka vidí " + fmtNumber(p.thetaSeen, 1) + "°<br>Dopplerův faktor × " +
+                       fmtNumber(p.D, 2) + "<br>teplota " + fmtNumber(p.T, 0) + " K → " +
+                       fmtNumber(p.Tseen, 0) + " K<br>jasnost " + fmtNumber(p.mSeen, 1) + " mag");
+            if (SKY_LABELS[p.id]) { rLab.push(p.thetaSeen); thLab.push(p.phi); lab.push(SKY_LABELS[p.id]); }
+        });
+        window.Plotly.restyle(gd, { r: [r0, rRest, rLab], theta: [th0, thRest, thLab] }, [0, 1, 2]);
+        window.Plotly.restyle(gd, { "marker.size": [size], "marker.color": [color], text: [hover] }, [0]);
+        window.Plotly.restyle(gd, { text: [lab] }, [2]);
+        var axis = gd.layout.polar.radialaxis;
+        if (range && axis.range[1] !== range) {
+            var ticks = SKY_TICKS[range] || SKY_TICKS[180];
+            window.Plotly.relayout(gd, { "polar.radialaxis.range": [0, range],
+                                         "polar.radialaxis.tickvals": ticks[0],
+                                         "polar.radialaxis.ticktext": ticks[1] });
+        }
+        var curve = plotDiv("aberration");
+        if (curve) {
+            var xs = [], ys = [];
+            for (var a = 0; a <= 180; a += 2) { xs.push(a); ys.push(aberrated(a, sky.beta)); }
+            window.Plotly.restyle(curve, { x: [xs], y: [ys] }, [0]);
+        }
+    }
+
+    function skyMarkdown(sky) {
+        if (!sky) { return ""; }
+        var beta = sky.beta, front = Math.sqrt((1 + beta) / (1 - beta));
+        var brightest = sky.stars.reduce(function (b, p) { return (!b || p.mSeen < b.mSeen) ? p : b; }, null);
+        var lines = [
+            "**Rychlost:** " + fmtNumber(beta, 4) + " c · γ = " + fmtNumber(sky.gamma, 2),
+            "**Polovina oblohy** (vše do 90° od směru letu) se jeví v kuželu **" +
+                fmtNumber(aberrated(90, beta), 1) + "°** před lodí.",
+            "**Dopplerův jev:** světlo zepředu × " + fmtNumber(front, 2) + " (modřejší), zezadu × " +
+                fmtNumber(1 / front, 2) + " (červenější).",
+        ];
+        if (brightest) {
+            lines.push("**Nejjasnější hvězda:** " + brightest.name + " (" + fmtNumber(brightest.mSeen, 1) + " mag)");
+        }
+        if (sky.omitted.length) {
+            lines.push("*Loď stojí u hvězdy " + sky.omitted.join(", ") + " – na obloze vynechána.*");
+        }
+        return lines.join("\n\n");
+    }
+
     // ---- natočení koule podle hvězdné mapy ----
     function sphereCamera(cam) {
         var e = (cam && cam.eye) || { x: 1.2, y: 1.2, z: 0.7 };
@@ -218,10 +347,11 @@
         window.Plotly.relayout(sphere, { "scene.camera": sphereCamera(map._fullLayout.scene.camera) });
     }
 
-    function applyToGraphs(data, s, gravity) {
+    function applyToGraphs(data, s, gravity, sky, skyRange) {
         if (!window.Plotly) { return; }
         linkCameras();
         drawGravity(gravity);
+        drawSky(sky, skyRange);
         var map = plotDiv("star-map");
         if (map && map.data.length > 1) {
             // Stopa 0 = loď, stopa 1 = uražená dráha (průchozí body + aktuální poloha).
@@ -244,7 +374,7 @@
 
     function drawLatest() {
         framePending = false;
-        if (latest) { applyToGraphs(latest.data, latest.state, latest.gravity); }
+        if (latest) { applyToGraphs(latest.data, latest.state, latest.gravity, latest.sky, latest.skyRange); }
     }
 
     function requestDraw() {
@@ -252,6 +382,12 @@
             framePending = true;
             window.requestAnimationFrame(drawLatest);
         }
+    }
+
+    /** Loď právě dorazila k Eridu (konec letové etapy s cílem 40 Eridani A)? */
+    function arrivedAtErid(data, s) {
+        var leg = data.legs[s.leg];
+        return !!leg && leg.kind === "travel" && leg.destination_id === ERID_ID && s.t >= leg.end_t - 1e-6;
     }
 
     window.dash_clientside = Object.assign({}, window.dash_clientside, {
@@ -262,12 +398,14 @@
              * trajektorií i přepnutím záložky (grafy v nové záložce se teprve
              * vykreslují, proto se úprava zopakuje s malým zpožděním).
              */
-            syncClock: function (clock, data, tab, catalog) {
+            syncClock: function (clock, data, tab, catalog, skyRange) {
                 var nu = window.dash_clientside.no_update;
-                if (!data) { return Array(14).fill(nu); }
+                if (!data) { return Array(16).fill(nu); }
                 var s = stateAt(data.columns, clock || 0);
-                var gravity = gravityAt(starsFrom(catalog), s);
-                latest = { data: data, state: s, gravity: gravity };
+                var stars = starsFrom(catalog);
+                var gravity = gravityAt(stars, s);
+                var sky = skyAt(stars, s, data.leg_dirs[s.leg]);
+                latest = { data: data, state: s, gravity: gravity, sky: sky, skyRange: skyRange };
                 requestDraw();
                 var trig = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
                 if (trig.indexOf("clock.") !== 0) {
@@ -289,7 +427,9 @@
                     fmtNumber(s.x, 2) + " ly", "z " + fmtNumber(data.total_distance_ly, 2) + " ly",
                     fmtMass(s.mass_kg), "spotřeba " + fmtNumber(flow, 1) + " g/s",
                     leg.label + " · Země +" + fmtNumber(s.t, 2) + " r. · loď +" + fmtNumber(s.tau, 2) + " r.",
-                    gravityMarkdown(gravity)
+                    gravityMarkdown(gravity),
+                    skyMarkdown(sky),
+                    arrivedAtErid(data, s) ? "amaze amaze--show" : "amaze"
                 ];
             },
 
