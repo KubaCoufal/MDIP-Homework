@@ -506,7 +506,7 @@
                 // Nová záložka se teprve vykreslí – zvýraznění proto s malým zpožděním.
                 setTimeout(function () { tourHighlight(s.target); }, s.tab ? 350 : 50);
                 return ["tour tour--show", s.title, s.text, "Krok " + (step + 1) + " / " + steps.length,
-                        last ? "Dokončit ✓" : "Další ›", step === 0, s.tab || nu];
+                        last ? "Fist my bump" : "Další ›", step === 0, s.tab || nu];  // Rockyho pozdrav z knihy
             },
 
             /** Tlačítko přehrávání a posun posuvníku při každém tiknutí časovače. */
