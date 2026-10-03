@@ -1,0 +1,377 @@
+/* ============================================================
+   UX IMPROVEMENTS – Project Hail Mary dashboard
+   Theme-aware (Dark & Light modes), unified Sticky Control Bar,
+   sleek typography and micro-interactions.
+   ============================================================ */
+
+/* ---- 1. Modern Typography (Inter) ------------------------- */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14.5px;
+  line-height: 1.55;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+:root {
+  --sticky-bg: rgba(13, 13, 13, 0.90);
+  --header-bg: linear-gradient(135deg, #0d0d0d 0%, #131b2e 100%);
+  --header-border: rgba(57, 135, 229, 0.25);
+  --header-h1-gradient: linear-gradient(90deg, #ffffff 0%, #90b8f8 100%);
+  --header-p: #8aa8d0;
+  --glow-color: rgba(57, 135, 229, 0.15);
+}
+
+html[data-theme="light"] {
+  --sticky-bg: rgba(249, 249, 247, 0.94);
+  --header-bg: linear-gradient(135deg, #ffffff 0%, #eef4fc 100%);
+  --header-border: rgba(42, 120, 214, 0.22);
+  --header-h1-gradient: linear-gradient(90deg, #0b0b0b 0%, #2a78d6 100%);
+  --header-p: #52514e;
+  --glow-color: rgba(42, 120, 214, 0.08);
+}
+
+/* ---- 2. Header with Gradient and Actions ------------------- */
+.header {
+  background: var(--header-bg);
+  border: 1px solid var(--header-border);
+  border-radius: 12px;
+  padding: 18px 24px 16px;
+  margin-bottom: 14px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 20px var(--glow-color);
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.header::before {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, var(--glow-color) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.header h1 {
+  font-size: 28px;
+  font-weight: 750;
+  margin: 0 0 6px;
+  background: var(--header-h1-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.02em;
+}
+
+.header p {
+  font-size: 13.5px;
+  color: var(--header-p);
+  margin: 0;
+  max-width: 880px;
+  line-height: 1.5;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.header .btn-ghost {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.header .btn-ghost:hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+/* ---- 3. Collapsible Mission Panel -------------------------- */
+.panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+  user-select: none;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.panel-toggle:hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.panel-toggle-icon {
+  font-size: 15px;
+  transition: transform 0.25s ease;
+  display: inline-block;
+  color: var(--accent);
+}
+
+.panel-toggle-icon.open {
+  transform: rotate(90deg);
+}
+
+.panel-toggle-title {
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.panel-toggle-subtitle {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+.panel-body {
+  overflow: hidden;
+  transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.3s ease;
+  max-height: 2500px;
+  opacity: 1;
+}
+
+.panel-body.collapsed {
+  max-height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- 4. Unified Sticky Control Bar (Clock + KPIs) --------- */
+.sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  background: var(--sticky-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 6px 16px 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Clock Bar inside Sticky Bar */
+.sticky-bar .clock-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  margin-bottom: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.sticky-bar .clock-slider {
+  flex: 1 1 auto;
+  min-width: 180px;
+  padding-top: 4px;
+}
+
+.sticky-bar .clock-readout {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: max-content;
+}
+
+/* KPI Row inside Sticky Bar */
+.sticky-bar .kpi-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.sticky-bar .kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.15s;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+.sticky-bar .kpi:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.sticky-bar .kpi-label {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.sticky-bar .kpi-value {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
+  line-height: 1.2;
+}
+
+.sticky-bar .kpi-sub {
+  font-size: 10.5px;
+  color: var(--ink-2);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 5. Responsive Sticky Bar ----------------------------- */
+@media (max-width: 1100px) {
+  .sticky-bar .kpi-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .sticky-bar .clock-bar {
+    flex-wrap: wrap;
+  }
+  .sticky-bar .kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- 6. Cards & Containers -------------------------------- */
+.card {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.card:hover {
+  border-color: rgba(57, 135, 229, 0.3);
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.03em;
+}
+
+.field-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ---- 7. Buttons & Interactions ---------------------------- */
+.btn-primary {
+  background: linear-gradient(135deg, #3987e5 0%, #2563c7 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(57, 135, 229, 0.35);
+  transition: box-shadow 0.2s, transform 0.1s, filter 0.2s;
+}
+
+.btn-primary:hover {
+  box-shadow: 0 4px 14px rgba(57, 135, 229, 0.45);
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+}
+
+.btn-ghost {
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  color: var(--ink);
+  background: transparent;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.btn-ghost:hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+/* ---- 8. Tabs ---------------------------------------------- */
+.tab {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  padding: 10px 18px !important;
+  transition: color 0.2s, border-color 0.2s !important;
+}
+
+.tab--selected {
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+  border-bottom: 2px solid var(--accent) !important;
+}
+
+.tabs + div, .tab-content {
+  padding-top: 14px;
+}
+
+/* ---- 9. Alerts -------------------------------------------- */
+.alert-warning {
+  border-left: 3px solid #fab219;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0 8px 8px 0;
+  background: rgba(250, 178, 25, 0.08);
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.alert-info {
+  border-left: 3px solid #3987e5;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0 8px 8px 0;
+  background: rgba(57, 135, 229, 0.08);
+}
+
+/* ---- 10. Tour Target Highlight ---------------------------- */
+.tour-target {
+  outline: 2px solid var(--accent) !important;
+  box-shadow: 0 0 20px rgba(57, 135, 229, 0.45) !important;
+  border-radius: var(--radius);
+}
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 120px;
+}

@@ -568,11 +568,13 @@ def build_layout(catalog: pd.DataFrame, catalog_warnings: list[str]) -> html.Div
             ], className="header-actions", id="header-actions"),
         ], className="header", id="app-header"),
         _mission_panel(catalog),
-        _clock_bar(),
-        html.Div([_kpi("kpi-earth", "Čas na Zemi"), _kpi("kpi-ship", "Čas posádky"),
-                  _kpi("kpi-speed", "Rychlost"), _kpi("kpi-gamma", "Lorentzův faktor γ"),
-                  _kpi("kpi-distance", "Uraženo"), _kpi("kpi-mass", "Hmotnost lodi")],
-                 className="kpi-row", id="kpi-row"),
+        html.Div([
+            _clock_bar(),
+            html.Div([_kpi("kpi-earth", "Čas na Zemi"), _kpi("kpi-ship", "Čas posádky"),
+                      _kpi("kpi-speed", "Rychlost"), _kpi("kpi-gamma", "Lorentzův faktor γ"),
+                      _kpi("kpi-distance", "Uraženo"), _kpi("kpi-mass", "Hmotnost lodi")],
+                     className="kpi-row", id="kpi-row"),
+        ], className="sticky-bar", id="sticky-bar"),
         html.Div(id="trip-alerts"),
         # Rockyho radost při příletu na Erid (zobrazí ji clientside callback hodin mise).
         html.Div([html.Div("♫ Amaze! Amaze! Amaze! ♫", className="amaze-title"),
