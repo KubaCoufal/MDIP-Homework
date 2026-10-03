@@ -37,6 +37,38 @@
   --Dash-Tooltip-Border-Color: #383835;
 }
 
+/* Světlý režim (tlačítko v záhlaví) – čitelnější na projektoru. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --surface-2: #f1f0ec;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #6b6964;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.12);
+  --accent: #2a78d6;
+
+  --Dash-Fill-Interactive-Strong: #2a78d6;
+  --Dash-Fill-Interactive-Weak: rgba(42, 120, 214, 0.10);
+  --Dash-Fill-Inverse-Strong: #ffffff;
+  --Dash-Fill-Primary-Hover: rgba(0, 0, 0, 0.04);
+  --Dash-Fill-Primary-Active: rgba(0, 0, 0, 0.08);
+  --Dash-Fill-Disabled: rgba(0, 0, 0, 0.06);
+  --Dash-Stroke-Strong: rgba(0, 0, 0, 0.35);
+  --Dash-Stroke-Weak: rgba(0, 0, 0, 0.12);
+  --Dash-Text-Strong: #0b0b0b;
+  --Dash-Text-Primary: #0b0b0b;
+  --Dash-Text-Weak: #52514e;
+  --Dash-Text-Disabled: #898781;
+  --Dash-Shading-Strong: rgba(0, 0, 0, 0.25);
+  --Dash-Shading-Weak: rgba(0, 0, 0, 0.12);
+  --Dash-Tooltip-Background-Color: #ffffff;
+  --Dash-Tooltip-Border-Color: #c3c2b7;
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -50,6 +82,8 @@ body {
 
 .app { max-width: 1480px; margin: 0 auto; padding: 16px; }
 
+.header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.header-actions { display: flex; gap: 8px; padding-top: 10px; }
 .header h1 { color: var(--ink); font-size: 26px; margin: 8px 0 4px; font-weight: 650; }
 .header p { margin: 0 0 16px; color: var(--ink-2); max-width: 900px; }
 
@@ -198,6 +232,22 @@ h3 { color: var(--ink); font-size: 13px; margin: 16px 0 6px; font-weight: 600;
   .amaze, .amaze--show .amaze-title { transition: none; animation: none; }
 }
 
+/* Průvodce (prohlídka) */
+.tour { position: fixed; right: 24px; bottom: 24px; width: min(390px, calc(100vw - 32px)); z-index: 1001;
+        background: var(--surface-2); border: 1px solid var(--accent); border-radius: 12px; padding: 16px 18px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); display: none; }
+.tour--show { display: block; }
+.tour-progress { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+.tour-title { color: var(--ink); font-size: 18px; font-weight: 650; margin: 2px 0 6px; }
+.tour-text { color: var(--ink-2); margin: 0 0 14px; line-height: 1.5; }
+.tour-buttons { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tour-nav { display: flex; gap: 8px; }
+.tour-nav .btn-primary { min-width: 110px; }
+/* Zvýrazněná část: obrys a ztmavení zbytku stránky („reflektor“). */
+.tour-target { position: relative; z-index: 1000; border-radius: var(--radius);
+               box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(0, 0, 0, 0.55); }
+@media (max-width: 640px) { .tour { right: 16px; bottom: 16px; } }
+
 .footer { color: var(--muted); font-size: 12px; text-align: center; padding: 24px 0 8px; }
 
 /* Tablet */
@@ -215,5 +265,7 @@ h3 { color: var(--ink); font-size: 13px; margin: 16px 0 6px; font-weight: 600;
   .app { padding: 16px; }
   .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi-value { font-size: 18px; }
-  .header h1 { font-size: 21px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.header-actions { display: flex; gap: 8px; padding-top: 10px; }
+.header h1 { font-size: 21px; }
 }

@@ -1,7 +1,8 @@
 """Funkce vytvářející grafy Plotly pro dashboard.
 
 Každá funkce přijímá už spočítaná data (DataFrame z fyzikálních modulů) a
-vrací ``go.Figure``. Výpočty a kreslení jsou oddělené, takže grafy jdou
+vrací ``go.Figure``. Dekorátor ``theme.themed`` přidává každé funkci parametr
+``theme_mode`` (``"dark"``/``"light"``), podle kterého se graf vybarví. Výpočty a kreslení jsou oddělené, takže grafy jdou
 testovat i používat samostatně (např. v Jupyter notebooku).
 
 Konvence pro rychlé překreslení: grafy, které ukazují aktuální okamžik
@@ -58,6 +59,7 @@ def _star_hover(df: pd.DataFrame) -> list[str]:
     return texts
 
 
+@theme.themed
 def star_map(catalog: pd.DataFrame, routes: list[dict], ship_xyz: tuple[float, float, float] | None,
              travelled: np.ndarray | None, color_mode: str = "spectral",
              infection: pd.DataFrame | None = None, selected_id: int | None = None,
@@ -136,7 +138,7 @@ def _add_stars(fig: go.Figure, catalog: pd.DataFrame, color_mode: str,
             x=catalog["x_ly"][infected], y=catalog["y_ly"][infected], z=catalog["z_ly"][infected],
             mode="markers", name="Nakaženo (barva = čas)",
             marker=dict(size=sizes[infected], color=arrival[infected],
-                        colorscale=list(reversed(theme.SEQ_ORANGE)), showscale=True,
+                        colorscale=theme.SEQ_ORANGE_PROMINENT, showscale=True,
                         colorbar=dict(title=dict(text="Čas nákazy<br>[rok]", font=dict(color=theme.INK_2)),
                                       tickfont=dict(color=theme.MUTED), thickness=12, len=0.6, x=1.0)),
             customdata=catalog["hyg_id"][infected], text=texts[infected],
@@ -221,7 +223,7 @@ def _style_scene(fig: go.Figure, height: int, uirevision: str) -> None:
             zaxis=dict(title="z [ly]", **axis), aspectmode="data",
             camera=dict(eye=dict(x=0.85, y=0.85, z=0.5)),
         ),
-        legend=dict(orientation="v", y=0.98, yanchor="top", x=0.0, bgcolor="rgba(13,13,13,0.6)",
+        legend=dict(orientation="v", y=0.98, yanchor="top", x=0.0, bgcolor=theme.LEGEND_BG,
                     font=dict(size=12)),
     )
 
@@ -229,6 +231,7 @@ def _style_scene(fig: go.Figure, height: int, uirevision: str) -> None:
 SKY_HEIGHT = 620
 
 
+@theme.themed
 def sky_figure() -> go.Figure:
     """Pohled z lodi: obloha, jak ji vidí posádka (relativistická aberace a Dopplerův jev).
 
@@ -253,23 +256,25 @@ def sky_figure() -> go.Figure:
                                   marker=dict(size=5, color="rgba(0,0,0,0)",
                                               line=dict(color=theme.MUTED, width=1))))
     fig.add_trace(go.Scatterpolar(r=[], theta=[], mode="text", showlegend=False, hoverinfo="skip",
-                                  textposition="top center", textfont=dict(color=theme.INK, size=12)))
+                                  textposition="top center", textfont=dict(color=theme.SKY_INK, size=12)))
     fig.update_layout(
         height=SKY_HEIGHT, margin=dict(l=40, r=40, t=30, b=30), uirevision="sky",
         paper_bgcolor=theme.SURFACE,
         legend=dict(orientation="h", y=-0.02, yanchor="top", x=0.5, xanchor="center"),
         polar=dict(
-            bgcolor="#050507",
+            bgcolor=theme.SKY_BG,
             radialaxis=dict(range=[0, 180], tickvals=[30, 60, 90, 120, 150, 180],
                             ticktext=["30°", "60°", "90° (bok)", "120°", "150°", "180° (za lodí)"],
-                            gridcolor="#24242a", linecolor="#24242a", tickfont=dict(color=theme.MUTED, size=11),
+                            gridcolor=theme.SKY_GRID, linecolor=theme.SKY_GRID,
+                            tickfont=dict(color=theme.MUTED, size=11),
                             angle=90, tickangle=90),
-            angularaxis=dict(showticklabels=False, gridcolor="#1c1c22", linecolor="#24242a", ticks=""),
+            angularaxis=dict(showticklabels=False, gridcolor=theme.SKY_GRID_2, linecolor=theme.SKY_GRID, ticks=""),
         ),
     )
     return fig
 
 
+@theme.themed
 def aberration_figure() -> go.Figure:
     """Křivka aberace: skutečný úhel hvězdy od směru letu → úhel, pod kterým ji vidí posádka.
 
@@ -292,6 +297,7 @@ def aberration_figure() -> go.Figure:
 GRAVITY_HEIGHT = 330
 
 
+@theme.themed
 def gravity_sphere_figure() -> go.Figure:
     """Gravitační kompas: koule se šipkami gravitačního tahu hvězd na loď.
 
@@ -369,6 +375,7 @@ def _spans(trajectory: pd.DataFrame, phase: str) -> list[tuple[float, float]]:
     return spans
 
 
+@theme.themed
 def clocks_figure(trajectory: pd.DataFrame, current_t: float,
                   canon_markers: list[tuple[str, float, float]] | None = None,
                   events: list[tuple[float, str]] | None = None) -> go.Figure:
@@ -423,6 +430,7 @@ def clocks_figure(trajectory: pd.DataFrame, current_t: float,
     return fig
 
 
+@theme.themed
 def velocity_figure(trajectory: pd.DataFrame, current_t: float) -> go.Figure:
     """Rychlost a Lorentzův faktor v průběhu mise (dva grafy nad sebou).
 
@@ -447,8 +455,8 @@ def velocity_figure(trajectory: pd.DataFrame, current_t: float) -> go.Figure:
                              line=dict(color=ship_c, width=2),
                              hovertemplate="γ = %{y:.2f}<extra></extra>"), row=2, col=1)
     shapes = [_now_line(current_t)]
-    for phase, text, fill in ((PHASE_COAST, "setrvačný let", "rgba(255,255,255,0.05)"),
-                              (PHASE_STAY, "pobyt", "rgba(255,255,255,0.09)")):
+    for phase, text, fill in ((PHASE_COAST, "setrvačný let", theme.SHADE),
+                              (PHASE_STAY, "pobyt", theme.SHADE_STRONG)):
         for t0, t1 in _spans(trajectory, phase):
             shapes.append(dict(type="rect", xref="x", yref="paper", x0=t0, x1=t1, y0=0, y1=1,
                                line=dict(width=0), fillcolor=fill, layer="below"))
@@ -464,6 +472,7 @@ def velocity_figure(trajectory: pd.DataFrame, current_t: float) -> go.Figure:
     return fig
 
 
+@theme.themed
 def ship_time_heatmap(markers: list[tuple[float, float, str]]) -> go.Figure:
     """Mapa vrstevnic: vlastní čas cesty podle vzdálenosti a zrychlení.
 
@@ -482,7 +491,7 @@ def ship_time_heatmap(markers: list[tuple[float, float, str]]) -> go.Figure:
         x=distances, y=accels_g, z=z, colorscale=theme.SEQ_BLUE,
         contours=dict(start=1, end=20, size=1, showlabels=True,
                       labelfont=dict(color=theme.INK, size=11)),
-        line=dict(width=0.5, color="rgba(255,255,255,0.25)"),
+        line=dict(width=0.5, color=theme.CONTOUR_LINE),
         colorbar=dict(title=dict(text="Čas posádky<br>[rok]", font=dict(color=theme.INK_2)),
                       tickfont=dict(color=theme.MUTED), thickness=12),
         hovertemplate="Vzdálenost %{x:.1f} ly<br>Zrychlení %{y:.2f} g<br>"
@@ -502,6 +511,7 @@ def ship_time_heatmap(markers: list[tuple[float, float, str]]) -> go.Figure:
     return fig
 
 
+@theme.themed
 def mass_figure(trajectory: pd.DataFrame, current_tau: float, dry_mass_kg: float,
                 fuel_kg: float | None) -> go.Figure:
     """Hmotnost lodi během cesty podle raketové rovnice fotonové rakety.
@@ -544,6 +554,7 @@ def mass_figure(trajectory: pd.DataFrame, current_tau: float, dry_mass_kg: float
     return fig
 
 
+@theme.themed
 def fuel_gap_figure(table: pd.DataFrame) -> go.Figure:
     """Sloupcový graf: palivo potřebné podle fyziky vs. palivo podle knihy.
 
@@ -577,6 +588,7 @@ def fuel_gap_figure(table: pd.DataFrame) -> go.Figure:
     return fig
 
 
+@theme.themed
 def spread_curve_figure(curve: pd.DataFrame, total_stars: int) -> go.Figure:
     """Počet nakažených hvězd v čase: průměr a pásmo 10.–90. percentilu.
 
@@ -603,6 +615,7 @@ def spread_curve_figure(curve: pd.DataFrame, total_stars: int) -> go.Figure:
     return fig
 
 
+@theme.themed
 def infection_order_figure(stats: pd.DataFrame, catalog: pd.DataFrame, top: int = 15,
                            highlight: tuple[int, ...] = (0, 19799)) -> go.Figure:
     """Pořadí nákazy: medián času, kdy astrofág dorazí k jednotlivým hvězdám.
@@ -636,6 +649,7 @@ def infection_order_figure(stats: pd.DataFrame, catalog: pd.DataFrame, top: int 
                       yaxis=dict(autorange="reversed", automargin=True))
     return fig
 
+@theme.themed
 def solar_figure(with_taumoeba: pd.DataFrame, without: pd.DataFrame,
                  release_year: float | None) -> go.Figure:
     """Svítivost Slunce a změna teploty Země se zásahem taumébou i bez něj.
@@ -670,6 +684,7 @@ def solar_figure(with_taumoeba: pd.DataFrame, without: pd.DataFrame,
     return fig
 
 
+@theme.themed
 def phase_figure(df: pd.DataFrame, release_year: float | None) -> go.Figure:
     """Fázový diagram dravec–kořist: astrofág vs. tauméba po vypuštění.
 
@@ -708,6 +723,7 @@ def phase_figure(df: pd.DataFrame, release_year: float | None) -> go.Figure:
                       height=450, showlegend=False)
     return fig
 
+@theme.themed
 def spectrum_figure() -> go.Figure:
     """Spektrum Slunce (Planckův zákon) a emisní čára astrofága (Petrovova linie).
 
@@ -727,7 +743,7 @@ def spectrum_figure() -> go.Figure:
     fig.add_trace(go.Scatter(x=lam * 1e6, y=line, name="Astrofág – Petrovova linie 25,984 μm",
                              line=dict(color=theme.ENTITY_COLORS["astrophage"], width=2),
                              hovertemplate="%{x:.2f} μm: %{y:.3f}<extra></extra>"))
-    fig.add_vrect(x0=0.38, x1=0.75, fillcolor="rgba(255,255,255,0.06)", line_width=0)
+    fig.add_vrect(x0=0.38, x1=0.75, fillcolor=theme.SHADE_STRONG, line_width=0)
     # Na logaritmické ose se poloha popisku zadává jako log10(x); add_vrect ji
     # počítá lineárně, proto popisek přidáváme ručně.
     fig.add_annotation(x=np.log10(0.38), y=1, yref="paper", text="viditelné světlo",

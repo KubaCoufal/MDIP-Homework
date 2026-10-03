@@ -384,6 +384,37 @@
         }
     }
 
+    // ---- průvodce (prohlídka) ----
+    /** Zvýrazní část stránky průvodce: obrys + ztmavení okolí, posune ji do zorného pole. */
+    function tourHighlight(selector) {
+        document.querySelectorAll(".tour-target").forEach(function (el) { el.classList.remove("tour-target"); });
+        if (!selector) { return; }
+        var el = document.querySelector(selector);
+        if (!el) { return; }
+        var target = el.closest(".card") || el;
+        target.classList.add("tour-target");
+        var tall = target.getBoundingClientRect().height > window.innerHeight * 0.7;
+        target.scrollIntoView({ behavior: "smooth", block: tall ? "start" : "center" });
+    }
+
+    var tourKeysBound = false;
+
+    /** Klávesy během prohlídky: → nebo Enter = další, ← = zpět, Esc = přeskočit. */
+    function bindTourKeys() {
+        if (tourKeysBound) { return; }
+        tourKeysBound = true;
+        document.addEventListener("keydown", function (ev) {
+            var card = document.getElementById("tour");
+            if (!card || !card.classList.contains("tour--show")) { return; }
+            var id = { ArrowRight: "tour-next", Enter: "tour-next", ArrowLeft: "tour-back", Escape: "tour-skip" }[ev.key];
+            if (id) {
+                ev.preventDefault();
+                var button = document.getElementById(id);
+                if (button && !button.disabled) { button.click(); }
+            }
+        });
+    }
+
     /** Loď právě dorazila k Eridu (konec letové etapy s cílem 40 Eridani A)? */
     function arrivedAtErid(data, s) {
         var leg = data.legs[s.leg];
@@ -398,7 +429,7 @@
              * trajektorií i přepnutím záložky (grafy v nové záložce se teprve
              * vykreslují, proto se úprava zopakuje s malým zpožděním).
              */
-            syncClock: function (clock, data, tab, catalog, skyRange) {
+            syncClock: function (clock, data, tab, catalog, skyRange, themeMode) {
                 var nu = window.dash_clientside.no_update;
                 if (!data) { return Array(16).fill(nu); }
                 var s = stateAt(data.columns, clock || 0);
@@ -431,6 +462,51 @@
                     skyMarkdown(sky),
                     arrivedAtErid(data, s) ? "amaze amaze--show" : "amaze"
                 ];
+            },
+
+            /** Přepne světlý/tmavý režim (hodnota se uloží do localStorage). */
+            toggleTheme: function (nClicks, mode) {
+                return mode === "light" ? "dark" : "light";
+            },
+
+            /** Nastaví atribut data-theme na <html> (CSS proměnné) a popisek tlačítka. */
+            applyTheme: function (mode) {
+                document.documentElement.setAttribute("data-theme", mode === "light" ? "light" : "dark");
+                return mode === "light" ? "☾ Tmavý režim" : "☀ Světlý režim";
+            },
+
+            /** Při první návštěvě (prohlídka ještě neproběhla) se průvodce spustí sám. */
+            tourAutoStart: function (seen) {
+                return seen ? window.dash_clientside.no_update : 0;
+            },
+
+            /** Tlačítka průvodce: Spustit / Další / Zpět / Přeskočit. Vrací [krok, prohlídka hotová]. */
+            tourNavigate: function (nStart, nNext, nBack, nSkip, step, steps) {
+                var nu = window.dash_clientside.no_update;
+                var trig = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+                if (trig.indexOf("tour-start") === 0) { return [0, nu]; }
+                if (step === null || step === undefined) { return [nu, nu]; }
+                if (trig.indexOf("tour-skip") === 0) { return [null, true]; }
+                if (trig.indexOf("tour-back") === 0) { return [Math.max(step - 1, 0), nu]; }
+                if (trig.indexOf("tour-next") === 0) {
+                    return step >= steps.length - 1 ? [null, true] : [step + 1, nu];
+                }
+                return [nu, nu];
+            },
+
+            /** Zobrazí krok průvodce: text, postup, přepnutí záložky a zvýraznění části stránky. */
+            tourShow: function (step, steps) {
+                var nu = window.dash_clientside.no_update;
+                bindTourKeys();
+                if (step === null || step === undefined || !steps[step]) {
+                    tourHighlight(null);
+                    return ["tour", "", "", "", "Další ›", true, nu];
+                }
+                var s = steps[step], last = step === steps.length - 1;
+                // Nová záložka se teprve vykreslí – zvýraznění proto s malým zpožděním.
+                setTimeout(function () { tourHighlight(s.target); }, s.tab ? 350 : 50);
+                return ["tour tour--show", s.title, s.text, "Krok " + (step + 1) + " / " + steps.length,
+                        last ? "Dokončit ✓" : "Další ›", step === 0, s.tab || nu];
             },
 
             /** Tlačítko přehrávání a posun posuvníku při každém tiknutí časovače. */

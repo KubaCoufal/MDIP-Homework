@@ -93,7 +93,7 @@ def simulate_spread(positions_ly: np.ndarray, star_ids: np.ndarray, origin_id: i
         reach_ly: Charakteristický dosah skoku [ly].
         establish_years: Střední doba uchycení kolonie [rok].
         n_runs: Počet Monte Carlo běhů.
-        seed: Semínko generátoru náhodných čísel (opakovatelnost).
+        seed: Seed generátoru náhodných čísel (opakovatelnost).
 
     Returns:
         SpreadResult s časy nákazy.

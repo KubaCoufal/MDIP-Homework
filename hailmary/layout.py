@@ -96,7 +96,7 @@ def _mission_panel(catalog: pd.DataFrame) -> html.Div:
         ], className="row"),
         html.Details([html.Summary("Etapy mise"), html.Div(id="legs-table")], open=True,
                      className="legs"),
-    ], className="card panel")
+    ], className="card panel", id="mission-panel")
 
 
 def _clock_bar() -> html.Div:
@@ -111,7 +111,7 @@ def _clock_bar() -> html.Div:
         html.Div(id="clock-readout", className="clock-readout"),
         # 50 ms = 20 snímků/s; posun řeší JavaScript v prohlížeči (assets/clientside.js).
         dcc.Interval(id="tick", interval=50, disabled=True),
-    ], className="card clock-bar")
+    ], className="card clock-bar", id="clock-bar")
 
 
 def _map_tab() -> dcc.Tab:
@@ -265,7 +265,7 @@ def _astrophage_tab(catalog: pd.DataFrame) -> dcc.Tab:
         _field("Časový horizont [rok]", dcc.Slider(id="spread-horizon", allow_direct_input=False, min=200, max=3000, step=100,
                                                    value=1500, marks={200: "200", 1500: "1 500", 3000: "3 000"},
                                                    updatemode="mouseup"), width="2 1 200px"),
-        _field("Semínko", dcc.Input(id="spread-seed", type="number", value=42, min=0, step=1,
+        _field("Seed", dcc.Input(id="spread-seed", type="number", value=42, min=0, step=1,
                                     debounce=True, className="input"), width="0 0 90px"),
     ], className="row card panel")
     solar_controls = html.Div([
@@ -291,7 +291,7 @@ def _astrophage_tab(catalog: pd.DataFrame) -> dcc.Tab:
                        html.Div(id="spread-status"),
                        dcc.Loading(html.Div([
                            html.Div([dcc.Graph(id="spread-map", config={"displaylogo": False}),
-                                     html.P("Barva = čas nákazy (světlejší = dříve). U modelu „vždy k nejbližší "
+                                     html.P("Barva = čas nákazy (výraznější = dříve). U modelu „vždy k nejbližší "
                                             "hvězdě“ ukazují šipky, která hvězda nakazila kterou. Kroužek = počátek.",
                                             className="note")], className="card"),
                            html.Div([_graph_card("spread-curve"), _graph_card("infection-order")],
@@ -339,13 +339,14 @@ def _data_tab(catalog: pd.DataFrame, catalog_warnings: list[str]) -> dcc.Tab:
                                sort_action="native", filter_action="native", page_size=15,
                                filter_options={"placeholder_text": "Filtrovat…"},
                                style_as_list_view=True, style_table={"overflowX": "auto"},
-                               style_header={"backgroundColor": "#0d0d0d", "color": "#ffffff",
+                               # Barvy z CSS proměnných, takže tabulka sleduje světlý/tmavý režim.
+                               style_header={"backgroundColor": "var(--page)", "color": "var(--ink)",
                                              "fontWeight": "600", "border": "none"},
-                               style_cell={"backgroundColor": "#1a1a19", "color": "#c3c2b7",
-                                           "border": "none", "borderBottom": "1px solid #2c2c2a",
+                               style_cell={"backgroundColor": "var(--surface)", "color": "var(--ink-2)",
+                                           "border": "none", "borderBottom": "1px solid var(--grid)",
                                            "fontFamily": "system-ui, sans-serif", "padding": "8px",
                                            "textAlign": "left"},
-                               style_filter={"backgroundColor": "#1a1a19", "color": "#ffffff"},
+                               style_filter={"backgroundColor": "var(--surface)", "color": "var(--ink)"},
                            ),
                        ], className="card"),
                        html.Div(dcc.Markdown(SOURCES_MD, link_target="_blank"), className="card prose"),
@@ -467,6 +468,70 @@ SOURCES_MD = """
 """
 
 
+# Kroky průvodce pro nového uživatele. ``target`` je CSS selektor zvýrazněné části
+# (u grafu se zvýrazní celá karta), ``tab`` je záložka, která se má otevřít.
+TOUR_STEPS = [
+    {"title": "Vítejte na palubě Hail Mary",
+     "text": "Dashboard simuluje fyziku mise z knihy Project Hail Mary: relativistický let, palivo "
+             "z astrofága a šíření nákazy mezi hvězdami. Prohlídka zabere minutu.",
+     "target": "#app-header", "tab": None},
+    {"title": "Panel mise",
+     "text": "Zvolte scénář z knihy nebo filmu, případně vlastní start, cíl, zrychlení a palivo. "
+             "Všechny grafy se přepočítají. Tabulka etap ukazuje, které údaje jsou z knihy a které odhadnuté.",
+     "target": "#mission-panel", "tab": None},
+    {"title": "Hodiny mise",
+     "text": "Tlačítkem Přehrát spustíte let, posuvníkem se přesunete do libovolného okamžiku. "
+             "Hodiny řídí mapu, ukazatele i grafy ve všech záložkách.",
+     "target": "#clock-bar", "tab": None},
+    {"title": "Ukazatele",
+     "text": "Čas na Zemi a na lodi, rychlost, Lorentzův faktor, uražená vzdálenost a hmotnost lodi "
+             "v aktuálním okamžiku mise.",
+     "target": "#kpi-row", "tab": None},
+    {"title": "Hvězdná mapa",
+     "text": "Skutečné hvězdy do 20 světelných let. Mapou otáčíte myší, kliknutím na hvězdu zobrazíte "
+             "její údaje. Gravitační kompas vedle mapy se otáčí spolu s ní.",
+     "target": ".map-card", "tab": "map"},
+    {"title": "Pohled z lodi",
+     "text": "Obloha očima posádky. Při rychlosti blízké světlu se hvězdy stáhnou dopředu a zmodrají. "
+             "Zkuste spustit přehrávání.",
+     "target": "#sky", "tab": "sky"},
+    {"title": "Dilatace času",
+     "text": "Kolik času uběhne na lodi a kolik na Zemi. Kliknutím do mapy vrstevnic změníte zrychlení.",
+     "target": "#clocks", "tab": "relativity"},
+    {"title": "Pohon a palivo",
+     "text": "Doba letu v knize sedí s relativitou, ale paliva by bylo potřeba desítkykrát víc.",
+     "target": "#fuel-gap", "tab": "propulsion"},
+    {"title": "Astrofág",
+     "text": "Šíření nákazy mezi hvězdami, stmívání Slunce a záchrana taumébou. Parametry modelu "
+             "měníte posuvníky.",
+     "target": "#spread-map", "tab": "astrophage"},
+    {"title": "Data a zdroje",
+     "text": "Tabulka všech hvězd (řazení, filtrování) a úplný seznam zdrojů: kapitoly knihy, časy ve filmu, "
+             "katalog a fyzikální vztahy.",
+     "target": "#star-table", "tab": "data"},
+    {"title": "Hotovo",
+     "text": "Vpravo nahoře přepnete světlý a tmavý vzhled a prohlídku kdykoli spustíte znovu. "
+             "Šťastnou cestu!",
+     "target": "#header-actions", "tab": "map"},
+]
+
+
+def _tour_card() -> html.Div:
+    """Karta průvodce (Zpět / Další / Přeskočit); obsah plní clientside callback."""
+    return html.Div([
+        html.Div(id="tour-progress", className="tour-progress"),
+        html.Div(id="tour-title", className="tour-title"),
+        html.P(id="tour-text", className="tour-text"),
+        html.Div([
+            html.Button("Přeskočit", id="tour-skip", className="btn btn-ghost", n_clicks=0),
+            html.Div([
+                html.Button("‹ Zpět", id="tour-back", className="btn btn-ghost", n_clicks=0),
+                html.Button("Další ›", id="tour-next", className="btn btn-primary", n_clicks=0),
+            ], className="tour-nav"),
+        ], className="tour-buttons"),
+    ], id="tour", className="tour", role="dialog", **{"aria-live": "polite", "aria-label": "Prohlídka"})
+
+
 def build_layout(catalog: pd.DataFrame, catalog_warnings: list[str]) -> html.Div:
     """Sestaví celé rozvržení aplikace.
 
@@ -484,17 +549,30 @@ def build_layout(catalog: pd.DataFrame, catalog_warnings: list[str]) -> html.Div
         dcc.Store(id="trajectory-store"),
         dcc.Store(id="spread-store"),
         dcc.Store(id="selected-star"),
+        # Volba režimu a prohlídky se pamatuje v prohlížeči (localStorage).
+        dcc.Store(id="theme-store", storage_type="local", data="dark"),
+        dcc.Store(id="tour-seen", storage_type="local", data=False),
+        dcc.Store(id="tour-step", data=None),
+        dcc.Store(id="tour-steps", data=TOUR_STEPS),
         html.Header([
-            html.H1("Project Hail Mary: fyzika mise"),
-            html.P("Relativistická cesta k Tau Ceti, palivo z astrofága a šíření nákazy mezi hvězdami. "
-                   "Interaktivní simulace podle knihy Andyho Weira a filmu z roku 2026."),
-        ], className="header"),
+            html.Div([
+                html.H1("Project Hail Mary: fyzika mise"),
+                html.P("Relativistická cesta k Tau Ceti, palivo z astrofága a šíření nákazy mezi hvězdami. "
+                       "Interaktivní simulace podle knihy Andyho Weira a filmu z roku 2026."),
+            ]),
+            html.Div([
+                html.Button("? Prohlídka", id="tour-start", className="btn btn-ghost", n_clicks=0,
+                            title="Krátká prohlídka všech částí dashboardu"),
+                html.Button("☀ Světlý režim", id="theme-toggle", className="btn btn-ghost", n_clicks=0,
+                            title="Přepne světlý a tmavý vzhled (světlý je čitelnější na projektoru)"),
+            ], className="header-actions", id="header-actions"),
+        ], className="header", id="app-header"),
         _mission_panel(catalog),
         _clock_bar(),
         html.Div([_kpi("kpi-earth", "Čas na Zemi"), _kpi("kpi-ship", "Čas posádky"),
                   _kpi("kpi-speed", "Rychlost"), _kpi("kpi-gamma", "Lorentzův faktor γ"),
                   _kpi("kpi-distance", "Uraženo"), _kpi("kpi-mass", "Hmotnost lodi")],
-                 className="kpi-row"),
+                 className="kpi-row", id="kpi-row"),
         html.Div(id="trip-alerts"),
         # Rockyho radost při příletu na Erid (zobrazí ji clientside callback hodin mise).
         html.Div([html.Div("♫ Amaze! Amaze! Amaze! ♫", className="amaze-title"),
@@ -504,6 +582,7 @@ def build_layout(catalog: pd.DataFrame, catalog_warnings: list[str]) -> html.Div
             _map_tab(), _sky_tab(), _relativity_tab(), _propulsion_tab(), _astrophage_tab(catalog),
             _data_tab(catalog, catalog_warnings),
         ]),
+        _tour_card(),
         html.Footer("Semestrální projekt MDIP · Python, Plotly, Dash · data HYG v4.1 (CC BY-SA 4.0)",
                     className="footer"),
     ], className="app")

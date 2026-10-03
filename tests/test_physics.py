@@ -174,7 +174,7 @@ class TestAstrophage(unittest.TestCase):
     """Modely šíření, stmívání a spektra."""
 
     def test_spread_reproducible_with_seed(self):
-        """Stejné semínko = stejný výsledek (opakovatelnost Monte Carlo)."""
+        """Stejný seed = stejný výsledek (opakovatelnost Monte Carlo)."""
         pos = np.random.default_rng(1).uniform(-10, 10, (30, 3))
         ids = np.arange(30)
         a = astrophage.simulate_spread(pos, ids, 0, n_runs=20, seed=7)

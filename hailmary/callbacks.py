@@ -34,8 +34,8 @@ from .astrophage import (simulate_nearest_spread, simulate_spread, solar_dimming
 from .formatting import fmt_mass, fmt_number, fmt_years
 from .layout import CUSTOM_SCENARIO, star_options
 from .mission import Leg, MissionError, leg_results_to_store, simulate_mission
-from .presets import ERID_ID, SCENARIOS, SOL_ID, TAU_CETI_ID, Scenario
-from .propulsion import fuel_flow_kg_s
+from .presets import ERID_ID, SCENARIOS, SOL_ID, TAU_CETI_ID, Scenario, fuel_gap_cases
+from .propulsion import fuel_flow_kg_s, fuel_gap_table
 from .relativity import state_at_earth_time
 from .stars import CatalogError, SPECTRAL_LABELS, from_store, parse_upload, star_by_id, to_store
 
@@ -223,9 +223,9 @@ def register_callbacks(app: Dash) -> None:
     @app.callback(
         Output("clocks", "figure"), Output("velocity", "figure"), Output("heatmap", "figure"),
         Output("mass", "figure"), Output("propulsion-facts", "children"),
-        Input("trajectory-store", "data"), State("clock", "value"),
+        Input("trajectory-store", "data"), Input("theme-store", "data"), State("clock", "value"),
     )
-    def update_trip_figures(data: dict | None, clock_value: float | None):
+    def update_trip_figures(data: dict | None, theme_mode: str | None, clock_value: float | None):
         """Překreslí grafy záložek Dilatace času a Pohon po změně trajektorie."""
         if not data:
             raise PreventUpdate
@@ -247,10 +247,11 @@ def register_callbacks(app: Dash) -> None:
             _fact("Maximální rychlost", f"{fmt_number(max(r['peak_beta'] for r in travel), 4)} c"),
         ]
         return (
-            figures.clocks_figure(traj, state["t"], canon, events),
-            figures.velocity_figure(traj, state["t"]),
-            figures.ship_time_heatmap(markers),
-            figures.mass_figure(traj, state["tau"], data["dry_mass_kg"], data["first_fuel_kg"]),
+            figures.clocks_figure(traj, state["t"], canon, events, theme_mode=theme_mode),
+            figures.velocity_figure(traj, state["t"], theme_mode=theme_mode),
+            figures.ship_time_heatmap(markers, theme_mode=theme_mode),
+            figures.mass_figure(traj, state["tau"], data["dry_mass_kg"], data["first_fuel_kg"],
+                                theme_mode=theme_mode),
             facts,
         )
 
@@ -258,9 +259,9 @@ def register_callbacks(app: Dash) -> None:
         Output("star-map", "figure"),
         Input("trajectory-store", "data"), Input("layers", "value"), Input("color-mode", "value"),
         Input("spread-store", "data"), Input("catalog-store", "data"), Input("selected-star", "data"),
-        State("clock", "value"),
+        Input("theme-store", "data"), State("clock", "value"),
     )
-    def update_map(data, layers, color_mode, spread, catalog_data, selected, clock_value):
+    def update_map(data, layers, color_mode, spread, catalog_data, selected, theme_mode, clock_value):
         """Překreslí 3D mapu po změně trasy, vrstev, barevného režimu nebo katalogu."""
         if not data:
             raise PreventUpdate
@@ -286,7 +287,7 @@ def register_callbacks(app: Dash) -> None:
         infection = pd.DataFrame(spread["stats"]) if show_infection else None
         edges = [tuple(e) for e in spread.get("edges", [])] if show_infection else None
         return figures.star_map(catalog, routes, tuple(ship), travelled, color_mode, infection, selected,
-                                edges=edges)
+                                edges=edges, theme_mode=theme_mode)
 
     # Hodiny mise běží v prohlížeči (assets/clientside.js), viz docstring modulu.
     app.clientside_callback(
@@ -300,7 +301,7 @@ def register_callbacks(app: Dash) -> None:
         Output("clock-readout", "children"), Output("gravity-list", "children"),
         Output("sky-facts", "children"), Output("amaze", "className"),
         Input("clock", "value"), Input("trajectory-store", "data"), Input("tabs", "value"),
-        Input("catalog-store", "data"), Input("sky-range", "value"),
+        Input("catalog-store", "data"), Input("sky-range", "value"), Input("theme-store", "data"),
     )
     app.clientside_callback(
         ClientsideFunction(namespace="hailmary", function_name="togglePlay"),
@@ -396,7 +397,7 @@ def register_callbacks(app: Dash) -> None:
     @app.callback(Output("spread-reach", "disabled"), Output("spread-seed", "disabled"),
                   Input("spread-model", "value"))
     def toggle_random_controls(model: str):
-        """Dosah skoku a semínko mají smysl jen u náhodného modelu."""
+        """Dosah skoku a seed mají smysl jen u náhodného modelu."""
         return model != "random", model != "random"
 
     @app.callback(
@@ -405,9 +406,9 @@ def register_callbacks(app: Dash) -> None:
         Output("spread-map", "figure"),
         Input("spread-model", "value"), Input("spread-origin", "value"), Input("spread-speed", "value"),
         Input("spread-reach", "value"), Input("spread-horizon", "value"), Input("spread-seed", "value"),
-        Input("catalog-store", "data"),
+        Input("catalog-store", "data"), Input("theme-store", "data"),
     )
-    def run_spread(model, origin, speed, reach, horizon, seed, catalog_data):
+    def run_spread(model, origin, speed, reach, horizon, seed, catalog_data, theme_mode):
         """Spustí zvolený model šíření astrofága a vykreslí mapu, křivku a pořadí nákazy."""
         catalog = from_store(catalog_data)
         positions = catalog[["x_ly", "y_ly", "z_ly"]].to_numpy(float)
@@ -432,22 +433,68 @@ def register_callbacks(app: Dash) -> None:
                                  "info"))
         spread_map = figures.star_map(catalog, [], None, None, "infection", stats, int(origin),
                                       edges=edges, selected_label="Počátek nákazy", height=560,
-                                      uirevision="spreadmap")
+                                      uirevision="spreadmap", theme_mode=theme_mode)
         return ({"stats": stats.replace({np.nan: None}).to_dict("records"), "edges": edges, "model": model},
-                figures.spread_curve_figure(curve, len(result.star_ids)),
-                figures.infection_order_figure(stats, catalog), status, spread_map)
+                figures.spread_curve_figure(curve, len(result.star_ids), theme_mode=theme_mode),
+                figures.infection_order_figure(stats, catalog, theme_mode=theme_mode), status, spread_map)
 
     @app.callback(
         Output("solar", "figure"), Output("phase", "figure"),
         Input("release-year", "value"), Input("growth-rate", "value"), Input("feedback", "value"),
+        Input("theme-store", "data"),
     )
-    def update_solar(release_year, growth, feedback):
+    def update_solar(release_year, growth, feedback, theme_mode):
         """Přepočítá model stmívání Slunce a dravce–kořisti."""
         params = dict(growth_rate=float(growth), climate_feedback=float(feedback))
         with_t = solar_dimming(release_year=float(release_year), **params)
         without = solar_dimming(release_year=None, **params)
-        return (figures.solar_figure(with_t, without, float(release_year)),
-                figures.phase_figure(with_t, float(release_year)))
+        return (figures.solar_figure(with_t, without, float(release_year), theme_mode=theme_mode),
+                figures.phase_figure(with_t, float(release_year), theme_mode=theme_mode))
+
+    @app.callback(
+        Output("gravity-sphere", "figure"), Output("sky", "figure"), Output("aberration", "figure"),
+        Output("fuel-gap", "figure"), Output("spectrum", "figure"),
+        Input("theme-store", "data"),
+    )
+    def update_static_figures(theme_mode):
+        """Grafy nezávislé na ovladačích – překreslí se jen při změně světlého/tmavého režimu."""
+        return (figures.gravity_sphere_figure(theme_mode=theme_mode),
+                figures.sky_figure(theme_mode=theme_mode),
+                figures.aberration_figure(theme_mode=theme_mode),
+                figures.fuel_gap_figure(fuel_gap_table(fuel_gap_cases()), theme_mode=theme_mode),
+                figures.spectrum_figure(theme_mode=theme_mode))
+
+    # Světlý / tmavý režim: přepnutí tlačítkem a nastavení atributu data-theme na <html>.
+    app.clientside_callback(
+        ClientsideFunction(namespace="hailmary", function_name="toggleTheme"),
+        Output("theme-store", "data"), Input("theme-toggle", "n_clicks"), State("theme-store", "data"),
+        prevent_initial_call=True,
+    )
+    app.clientside_callback(
+        ClientsideFunction(namespace="hailmary", function_name="applyTheme"),
+        Output("theme-toggle", "children"), Input("theme-store", "data"),
+    )
+
+    # Průvodce pro nového uživatele (assets/clientside.js).
+    app.clientside_callback(
+        ClientsideFunction(namespace="hailmary", function_name="tourAutoStart"),
+        Output("tour-step", "data"), Input("tour-seen", "data"),
+    )
+    app.clientside_callback(
+        ClientsideFunction(namespace="hailmary", function_name="tourNavigate"),
+        Output("tour-step", "data", allow_duplicate=True), Output("tour-seen", "data"),
+        Input("tour-start", "n_clicks"), Input("tour-next", "n_clicks"), Input("tour-back", "n_clicks"),
+        Input("tour-skip", "n_clicks"), State("tour-step", "data"), State("tour-steps", "data"),
+        prevent_initial_call=True,
+    )
+    app.clientside_callback(
+        ClientsideFunction(namespace="hailmary", function_name="tourShow"),
+        Output("tour", "className"), Output("tour-title", "children"), Output("tour-text", "children"),
+        Output("tour-progress", "children"), Output("tour-next", "children"),
+        Output("tour-back", "disabled"), Output("tabs", "value", allow_duplicate=True),
+        Input("tour-step", "data"), State("tour-steps", "data"),
+        prevent_initial_call=True,
+    )
 
 
 def _fact(label: str, value: str) -> html.Div:
