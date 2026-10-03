@@ -1,0 +1,10 @@
+# Private working notes
+context.md
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Raw downloaded catalogs (the filtered data/stars_20ly.csv is committed)
+data/raw/

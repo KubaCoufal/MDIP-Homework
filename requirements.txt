@@ -1,0 +1,5 @@
+# Project Hail Mary dashboard – závislosti (ověřeno s Pythonem 3.13)
+dash==4.4.1
+plotly==7.1.0
+numpy==2.5.3
+pandas==3.0.6
