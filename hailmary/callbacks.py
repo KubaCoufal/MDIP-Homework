@@ -302,6 +302,7 @@ def register_callbacks(app: Dash) -> None:
         Output("sky-facts", "children"), Output("amaze", "className"),
         Input("clock", "value"), Input("trajectory-store", "data"), Input("tabs", "value"),
         Input("catalog-store", "data"), Input("sky-range", "value"), Input("theme-store", "data"),
+        Input("sky-rest", "n_clicks"),
     )
     app.clientside_callback(
         ClientsideFunction(namespace="hailmary", function_name="togglePlay"),

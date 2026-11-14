@@ -38,6 +38,8 @@ STATUS = {"good": "#0ca30c", "warning": "#fab219", "serious": "#ec835a", "critic
 
 # Pohled z lodi je obraz vesmíru – obloha zůstává černá v obou režimech.
 SKY_BG, SKY_GRID, SKY_GRID_2, SKY_INK = "#050507", "#24242a", "#1c1c22", "#ffffff"
+# Mřížka oblohy se kreslí jako HUD promítaný na čelní sklo kokpitu (zelená, průsvitná).
+SKY_HUD, SKY_HUD_DIM, SKY_HUD_TEXT = "rgba(124, 245, 176, 0.30)", "rgba(124, 245, 176, 0.14)", "rgba(124, 245, 176, 0.75)"
 
 
 def _palette(page, surface, ink, ink_2, muted, grid, axis, categorical, seq_blue, seq_orange_prominent,

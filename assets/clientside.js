@@ -187,13 +187,15 @@
     }
 
     function gravityMarkdown(g) {
-        if (!g || !g.shown.length) { return ""; }
+        if (!g) { return ""; }
         var rows = g.shown.map(function (p) {
-            var where = p.r < AU_LY ? " (loď u hvězdy – směr nedefinován, mimo výslednici)" :
-                        p.r < 0.01 ? " (loď u hvězdy)" : "";
+            var where = p.r < AU_LY ? " (u hvězdy, mimo výslednici)" : p.r < 0.01 ? " (u hvězdy)" : "";
             return "| " + p.name + where + " | " + fmtAccel(p.a) + " | " +
                    fmtNumber(100 * p.a / g.amax, 0) + " % |";
         });
+        // Vždy stejný počet řádků (prázdné doplníme nezlomitelnou mezerou),
+        // aby panel při přehrávání neměnil výšku.
+        while (rows.length < GRAVITY_MAX_ARROWS) { rows.push("|   |   |   |"); }
         return "**Výsledná síla:** " + fmtAccel(g.net) + " pm/s²\n\n" +
                "| Hvězda | Tah (pm/s²) | Vůči nejsilnější |\n|---|---:|---:|\n" + rows.join("\n");
     }
@@ -261,9 +263,13 @@
         return out;
     }
 
-    function drawSky(sky, range) {
+    function drawSky(sky, range, rest) {
         var gd = plotDiv("sky");
         if (!gd || !sky) { return; }
+        var restVisible = rest ? true : "legendonly";
+        if (gd.data[1] && gd.data[1].visible !== restVisible) {
+            window.Plotly.restyle(gd, { visible: [restVisible] }, [1]);
+        }
         var r0 = [], th0 = [], size = [], color = [], hover = [], rRest = [], thRest = [];
         var rLab = [], thLab = [], lab = [];
         sky.stars.forEach(function (p) {
@@ -315,6 +321,296 @@
         return lines.join("\n\n");
     }
 
+    // ---- kokpit: rám okna kolem oblohy a palubní deska ----
+    var SUNLIKE_K = 5800;   // Dopplerův ukazatel: barva hvězdy jako Slunce vpředu a vzadu
+
+    /** Bod na kružnici; úhel ve stupních, 0° = nahoru, po směru hodinových ručiček. */
+    function onCircle(cx, cy, r, deg) {
+        var a = (deg - 90) * Math.PI / 180;
+        return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    }
+
+    function f1(v) { return Math.round(v * 10) / 10; }
+
+    /**
+     * SVG kokpitu pro plochu W × H: pohled z pilotního křesla ven čelním sklem.
+     *
+     * Čelní sklo je šestiúhelník (střední tabule + dvě boční, oddělené sloupky)
+     * spočítaný tak, aby celý kruh oblohy (střed cx, cy, poloměr r) ležel ve
+     * střední tabuli – výzdoba nikdy nezakryje hvězdy. Kolem je trup: strop
+     * s přepínači, boční konzole s obrazovkami a horní hrana palubní desky
+     * s projektorem HUD. Na skle je HUD (značka směru letu, živé údaje).
+     */
+    function cockpitFrameSvg(W, H, cx, cy, r) {
+        var pad = 14;
+        var ty = Math.max(cy - r - pad, 6), by = Math.min(cy + r + pad + 2, H - 6);
+        var sx = Math.min(1.65 * r, W / 2 - 8), sy = cy + 0.2 * r;
+        var tx = Math.min(1.0 * r, sx), bx = Math.min(1.2 * r, sx);
+        var TL = [cx - tx, ty], TR = [cx + tx, ty], SR = [cx + sx, sy], BR = [cx + bx, by],
+            BL = [cx - bx, by], SL = [cx - sx, sy];
+        function P(p) { return f1(p[0]) + " " + f1(p[1]); }
+        function poly(pts) { return "M" + pts.map(P).join("L") + "Z"; }
+        function lerp(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+        var opening = poly([TL, TR, SR, BR, BL, SL]);
+        var out = [];
+        out.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">');
+        out.push("<defs>" +
+            '<linearGradient id="ck-hull" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0" style="stop-color:var(--ck-hull-2)"/><stop offset="0.45" style="stop-color:var(--ck-hull-1)"/>' +
+            '<stop offset="1" style="stop-color:var(--ck-hull-2)"/></linearGradient>' +
+            '<linearGradient id="ck-dash" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0" style="stop-color:var(--ck-rim-1)"/><stop offset="1" style="stop-color:var(--ck-hull-2)"/></linearGradient>' +
+            '<radialGradient id="ck-vig" gradientUnits="userSpaceOnUse" cx="' + f1(cx) + '" cy="' + f1(cy) + '" r="' + f1(1.7 * r) + '">' +
+            '<stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></radialGradient>' +
+            '<clipPath id="ck-glass"><path d="' + opening + '"/></clipPath>' +
+            "</defs>");
+
+        // Sklo: nádech, ztmavení k okrajům a dva šikmé odlesky (jen uvnitř skla).
+        out.push('<g clip-path="url(#ck-glass)">' +
+            '<path d="' + opening + '" fill="rgba(110,160,255,0.035)"/>' +
+            '<path d="' + opening + '" fill="url(#ck-vig)"/>' +
+            '<path d="' + poly([[cx - 1.5 * r, ty], [cx - 1.15 * r, ty], [cx - 0.35 * r, by], [cx - 0.7 * r, by]]) + '" fill="#fff" fill-opacity="0.035"/>' +
+            '<path d="' + poly([[cx - 1.02 * r, ty], [cx - 0.94 * r, ty], [cx - 0.16 * r, by], [cx - 0.24 * r, by]]) + '" fill="#fff" fill-opacity="0.03"/>' +
+            '<path d="' + poly([[cx + 1.25 * r, ty], [cx + 1.4 * r, ty], [cx + 1.75 * r, by], [cx + 1.6 * r, by]]) + '" fill="#fff" fill-opacity="0.025"/>' +
+            "</g>");
+
+        // Trup kolem skla.
+        out.push('<path fill-rule="evenodd" fill="url(#ck-hull)" d="M0 0H' + W + "V" + H + "H0Z" + opening + '"/>');
+
+        // Strop: panel s přepínači a kontrolkami.
+        var roofH = ty - 12;
+        if (roofH >= 22) {
+            var rw = Math.min(1.5 * r, W - 40), rx = cx - rw / 2, n = Math.max(4, Math.floor(rw / 28));
+            out.push('<rect x="' + f1(rx) + '" y="5" width="' + f1(rw) + '" height="' + f1(roofH) + '" rx="6" class="ck-panel"/>');
+            for (var i = 0; i < n; i++) {
+                var x = rx + (i + 0.5) * rw / n, led = ["ck-led-g", "ck-led-a", "ck-led-off", "ck-led-g", "ck-led-off", "ck-led-r"][i % 6];
+                out.push('<rect x="' + f1(x - 4) + '" y="' + f1(5 + roofH * 0.42) + '" width="8" height="' + f1(roofH * 0.42) + '" rx="2" class="ck-switch-key"/>');
+                out.push('<circle cx="' + f1(x) + '" cy="' + f1(5 + roofH * 0.24) + '" r="2.4" class="' + led + '"/>');
+            }
+        }
+
+        // Boční konzole: šikmé obrazovky (perspektiva – užší směrem k okraji).
+        var side = SL[0];
+        if (side > 80) {
+            [-1, 1].forEach(function (dir) {
+                function X(v) { return dir < 0 ? v : W - v; }
+                var a = side * 0.14, b = side * 0.8, y0 = cy - 0.55 * r, h = 0.5 * r;
+                var scr = [[X(a), y0 + 18], [X(b), y0], [X(b), y0 + h], [X(a), y0 + h - 14]];
+                out.push('<path d="' + poly(scr) + '" class="ck-screen"/>');
+                for (var k = 0; k < 5; k++) {
+                    var yy = y0 + 22 + k * (h - 40) / 4, len = [0.9, 0.55, 0.75, 0.4, 0.65][k];
+                    out.push('<line x1="' + f1(X(a + 8)) + '" y1="' + f1(yy + 6) + '" x2="' + f1(X(a + 8 + (b - a - 16) * len)) +
+                             '" y2="' + f1(yy) + '" class="ck-screen-line"/>');
+                }
+                var y1 = cy + 0.15 * r;
+                for (var v = 0; v < 5; v++) {
+                    out.push('<rect x="' + f1(dir < 0 ? a : W - b) + '" y="' + f1(y1 + v * 16) + '" width="' + f1(b - a) +
+                             '" height="6" rx="3" style="fill:var(--ck-seam)"/>');
+                }
+            });
+        }
+
+        // Palubní deska pod sklem: horní hrana (stínítko) a projektor HUD.
+        out.push('<path d="' + poly([SL, BL, BR, SR, [W, sy + 30], [W, H], [0, H], [0, sy + 30]]) + '" fill="url(#ck-dash)" fill-opacity="0.9"/>');
+        [[SL, BL], [BR, SR]].forEach(function (e) {
+            var a = lerp(e[0], e[1], 0.2), b = lerp(e[0], e[1], 0.8), d = 16, h = Math.min(30, H - by - 4);
+            if (h > 12) {
+                out.push('<path d="' + poly([[a[0], a[1] + d], [b[0], b[1] + d], [b[0], b[1] + d + h], [a[0], a[1] + d + h]]) + '" class="ck-screen"/>');
+                out.push('<line x1="' + f1(a[0] + 8) + '" y1="' + f1(a[1] + d + h / 2) + '" x2="' + f1(b[0] - 8) + '" y2="' +
+                         f1(b[1] + d + h / 2) + '" class="ck-screen-line ck-amber-line"/>');
+            }
+        });
+        var pw = Math.min(0.55 * r, 160), ph = Math.min(22, H - by - 8);
+        if (ph > 10) {
+            out.push('<rect x="' + f1(cx - pw / 2) + '" y="' + f1(by + 6) + '" width="' + f1(pw) + '" height="' + f1(ph) + '" rx="5" class="ck-panel"/>');
+            out.push('<rect x="' + f1(cx - pw / 2 + 10) + '" y="' + f1(by + 9) + '" width="' + f1(pw - 20) + '" height="3" rx="1.5" class="ck-lens"/>');
+        }
+
+        // Rám skla a dva sloupky mezi tabulemi.
+        out.push('<path d="' + opening + '" fill="none" style="stroke:var(--ck-rim-2)" stroke-width="12" stroke-linejoin="round"/>');
+        out.push('<path d="' + opening + '" fill="none" style="stroke:var(--ck-hi)" stroke-width="1.2" stroke-linejoin="round"/>');
+        [[TL, BL], [TR, BR]].forEach(function (m) {
+            out.push('<line x1="' + P(m[0]).replace(" ", '" y1="') + '" x2="' + P(m[1]).replace(" ", '" y2="') +
+                     '" style="stroke:var(--ck-rim-2)" stroke-width="10" stroke-linecap="round"/>');
+            out.push('<line x1="' + f1(m[0][0] - 3) + '" y1="' + f1(m[0][1]) + '" x2="' + f1(m[1][0] - 3) + '" y2="' + f1(m[1][1]) +
+                     '" style="stroke:var(--ck-hi)" stroke-width="1"/>');
+        });
+        [[TL, TR], [SL, BL], [BR, SR]].forEach(function (e) {
+            for (var t = 0.1; t < 0.95; t += 0.16) {
+                var p = lerp(e[0], e[1], t);
+                out.push('<circle cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="1.8" style="fill:var(--ck-bolt)"/>');
+            }
+        });
+
+        // HUD na skle: značka směru letu, rohové závorky a živé údaje (vyplňuje drawCockpit).
+        var hud = '<g class="ck-hud" clip-path="url(#ck-glass)">';
+        hud += '<g transform="translate(' + f1(cx) + "," + f1(cy) + ')"><circle r="9"/>' +
+               '<line x1="-30" y1="0" x2="-9" y2="0"/><line x1="9" y1="0" x2="30" y2="0"/><line x1="0" y1="-9" x2="0" y2="-18"/></g>';
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+            var x = cx + c[0] * 0.98 * r, y = cy + c[1] * 0.98 * r;
+            hud += '<path d="M' + f1(x) + " " + f1(y - c[1] * 22) + "V" + f1(y) + "H" + f1(x - c[0] * 22) + '"/>';
+        });
+        hud += "</g>";
+        out.push(hud);
+        var lx = cx - 0.94 * r, rxx = cx + 0.94 * r, ly = cy - 0.9 * r;
+        out.push('<g class="ck-hud-text">' +
+            '<text x="' + f1(lx) + '" y="' + f1(ly) + '" id="ck-hud-beta"></text>' +
+            '<text x="' + f1(lx) + '" y="' + f1(ly + 16) + '" id="ck-hud-gamma"></text>' +
+            '<text x="' + f1(rxx) + '" y="' + f1(ly) + '" text-anchor="end" id="ck-hud-phase"></text>' +
+            '<text x="' + f1(rxx) + '" y="' + f1(ly + 16) + '" text-anchor="end" id="ck-hud-time"></text>' +
+            '<text x="' + f1(lx) + '" y="' + f1(cy + 0.94 * r) + '" class="ck-hud-dim">HAIL MARY · PŘÍMÝ POHLED</text>' +
+            '<text x="' + f1(rxx) + '" y="' + f1(cy + 0.94 * r) + '" text-anchor="end" class="ck-hud-dim" id="ck-hud-leg"></text>' +
+            "</g>");
+        out.push("</svg>");
+        return out.join("");
+    }
+
+    // Poslední hodnoty HUD – po překreslení rámu (změna velikosti) se hned doplní.
+    var hudLast = {};
+    function setHud(id, text) { hudLast[id] = text; setText(id, text); }
+
+    /** Překreslí rám okna, jen když se změnila velikost nebo poloha kruhu oblohy. */
+    function drawCockpitFrame() {
+        var gd = plotDiv("sky"), frame = document.getElementById("cockpit-frame");
+        if (!gd || !frame || !gd._fullLayout.polar || !gd._fullLayout.polar._subplot) { return; }
+        if (!gd._hmFrameHook && gd.on) {
+            gd._hmFrameHook = true;
+            gd.on("plotly_afterplot", drawCockpitFrame);   // změna šířky okna prohlížeče
+        }
+        var sp = gd._fullLayout.polar._subplot, fr = frame.getBoundingClientRect(), gr = gd.getBoundingClientRect();
+        var W = Math.round(fr.width), H = Math.round(fr.height);
+        var cx = sp.cx + gr.left - fr.left, cy = sp.cy + gr.top - fr.top;
+        if (!W || !H || !sp.radius) { return; }
+        var key = [W, H, f1(cx), f1(cy), f1(sp.radius)].join("|");
+        if (frame._hmKey === key) { return; }
+        frame._hmKey = key;
+        frame.innerHTML = cockpitFrameSvg(W, H, cx, cy, sp.radius);
+        Object.keys(hudLast).forEach(function (id) { setText(id, hudLast[id]); });
+    }
+
+    /** Ručkový ukazatel rychlosti: oblouk 240°, 0 – 1 c. */
+    var DIAL_SWEEP = 240;
+    function dialArc(r, a0, a1) {
+        var p0 = onCircle(60, 58, r, a0), p1 = onCircle(60, 58, r, a1);
+        return "M" + f1(p0[0]) + " " + f1(p0[1]) + "A" + r + " " + r + " 0 " + ((a1 - a0) > 180 ? 1 : 0) +
+               " 1 " + f1(p1[0]) + " " + f1(p1[1]);
+    }
+
+    function buildGauges(el) {
+        var ticks = "";
+        for (var i = 0; i <= 10; i++) {
+            var a = -DIAL_SWEEP / 2 + DIAL_SWEEP * i / 10, p0 = onCircle(60, 58, 44, a),
+                p1 = onCircle(60, 58, i % 5 === 0 ? 36 : 40, a);
+            ticks += '<line x1="' + f1(p0[0]) + '" y1="' + f1(p0[1]) + '" x2="' + f1(p1[0]) + '" y2="' + f1(p1[1]) + '"/>';
+        }
+        var lab = [[0, "0"], [0.5, "0,5"], [1, "1 c"]].map(function (t) {
+            var p = onCircle(60, 58, 27, -DIAL_SWEEP / 2 + DIAL_SWEEP * t[0]);
+            return '<text x="' + f1(p[0]) + '" y="' + f1(p[1] + 3) + '" text-anchor="middle">' + t[1] + "</text>";
+        }).join("");
+        el.innerHTML =
+            '<div class="ck-instr ck-dial"><div class="ck-label">Rychlost</div>' +
+            '<svg viewBox="0 0 120 96" aria-hidden="true">' +
+            '<path class="ck-dial-track" d="' + dialArc(44, -DIAL_SWEEP / 2, DIAL_SWEEP / 2) + '"/>' +
+            '<path class="ck-dial-fill" id="ck-beta-arc" d=""/>' +
+            '<g class="ck-dial-ticks">' + ticks + "</g><g class=\"ck-dial-labels\">" + lab + "</g>" +
+            '<g id="ck-needle"><line x1="60" y1="58" x2="60" y2="20"/></g><circle cx="60" cy="58" r="4" class="ck-hub"/>' +
+            '</svg><div class="ck-value" id="ck-beta">–</div></div>' +
+
+            '<div class="ck-instr"><div class="ck-label">Faktor γ</div>' +
+            '<div class="ck-digits" id="ck-gamma">–</div>' +
+            '<div class="ck-bar"><span id="ck-gamma-bar"></span></div>' +
+            '<div class="ck-sub" id="ck-gamma-sub"></div></div>' +
+
+            '<div class="ck-instr"><div class="ck-label">Doppler</div>' +
+            '<div class="ck-row"><span class="ck-chip" id="ck-front-chip"></span><span>vpředu</span><b id="ck-front">–</b></div>' +
+            '<div class="ck-row"><span class="ck-chip" id="ck-back-chip"></span><span>vzadu</span><b id="ck-back">–</b></div>' +
+            '<div class="ck-sub">hvězda jako Slunce, frekvence světla ×</div></div>' +
+
+            '<div class="ck-instr"><div class="ck-label">Palubní hodiny</div>' +
+            '<div class="ck-row"><span>Země</span><b id="ck-earth">–</b></div>' +
+            '<div class="ck-row"><span>Loď</span><b id="ck-ship">–</b></div>' +
+            '<div class="ck-sub" id="ck-leg"></div></div>' +
+
+            '<div class="ck-instr"><div class="ck-label">Režim letu</div>' +
+            '<div class="ck-phase" id="ck-phase">–</div>' +
+            '<div class="ck-sub" id="ck-accel"></div></div>';
+        el._hmBuilt = true;
+    }
+
+    function setText(id, text) {
+        var el = document.getElementById(id);
+        if (el && el.textContent !== text) { el.textContent = text; }
+    }
+
+    /** Plynová páka: poloha podle tahu motorů (0 – 2 g; vyšší tah = páka na dorazu). */
+    var THROTTLE_MAX_G = 2;
+    function drawThrottle(g) {
+        var el = document.getElementById("cockpit-throttle");
+        if (!el) { return; }
+        if (!el._hmBuilt) {
+            var ticks = "";
+            for (var i = 0; i <= 4; i++) {
+                var y = 82 - i * 17;
+                ticks += '<line x1="12" y1="' + y + '" x2="' + (i % 2 ? 18 : 22) + '" y2="' + y + '"/>';
+            }
+            el.innerHTML = '<svg viewBox="0 0 64 96" aria-hidden="true">' +
+                '<rect x="27" y="10" width="10" height="76" rx="5" class="ck-thr-slot"/>' +
+                '<g class="ck-thr-ticks">' + ticks + "</g>" +
+                '<text x="44" y="16" class="ck-thr-lab">' + THROTTLE_MAX_G + " g</text>" +
+                '<text x="44" y="86" class="ck-thr-lab">0</text>' +
+                '<g id="ck-thr-handle"><rect x="18" y="-7" width="28" height="14" rx="4" class="ck-thr-grip"/>' +
+                '<line x1="22" y1="0" x2="42" y2="0" class="ck-thr-mark"/></g></svg>' +
+                '<div class="ck-label">Tah</div><div class="ck-value" id="ck-thr-val">–</div>';
+            el._hmBuilt = true;
+        }
+        var y = 82 - 68 * clamp(g / THROTTLE_MAX_G, 0, 1), h = document.getElementById("ck-thr-handle");
+        if (h) { h.setAttribute("transform", "translate(0," + f1(y) + ")"); }
+        setText("ck-thr-val", g > 0 ? fmtNumber(g, 2) + " g" : "0 g");
+    }
+
+    /** Údaje palubní desky podle aktuálního stavu lodi. */
+    function drawCockpit(data, s, sky, rest) {
+        var gauges = document.getElementById("cockpit-gauges");
+        if (!gauges || !sky) { return; }
+        if (!gauges._hmBuilt) { buildGauges(gauges); }
+        drawCockpitFrame();
+
+        var beta = clamp(sky.beta, 0, 1), angle = -DIAL_SWEEP / 2 + DIAL_SWEEP * beta;
+        var needle = document.getElementById("ck-needle"), arc = document.getElementById("ck-beta-arc");
+        if (needle) { needle.setAttribute("transform", "rotate(" + f1(angle) + " 60 58)"); }
+        if (arc) { arc.setAttribute("d", beta > 0.001 ? dialArc(44, -DIAL_SWEEP / 2, angle) : ""); }
+        setText("ck-beta", fmtNumber(beta, 4) + " c");
+
+        setText("ck-gamma", fmtNumber(sky.gamma, 2));
+        var bar = document.getElementById("ck-gamma-bar");
+        if (bar) { bar.style.width = (100 * clamp(Math.log10(sky.gamma) / 2, 0, 1)).toFixed(1) + "%"; }
+        setText("ck-gamma-sub", "1 den na lodi = " + fmtNumber(sky.gamma, 1) + " dne na Zemi");
+
+        var front = Math.sqrt((1 + beta) / (1 - beta || 1e-9));
+        setText("ck-front", "× " + fmtNumber(front, 2));
+        setText("ck-back", "× " + fmtNumber(1 / front, 2));
+        var fc = document.getElementById("ck-front-chip"), bc = document.getElementById("ck-back-chip");
+        if (fc) { fc.style.background = blackbodyColor(SUNLIKE_K * front); }
+        if (bc) { bc.style.background = blackbodyColor(SUNLIKE_K / front); }
+
+        setHud("ck-hud-beta", "β " + fmtNumber(beta, 4) + " c");
+        setHud("ck-hud-gamma", "γ " + fmtNumber(sky.gamma, 2));
+        setHud("ck-hud-phase", (s.phase || "").toUpperCase());
+        setHud("ck-hud-time", "T+" + fmtNumber(s.t, 2) + " r · τ+" + fmtNumber(s.tau, 2) + " r");
+        setHud("ck-hud-leg", data.legs[s.leg] ? data.legs[s.leg].label.toUpperCase() : "");
+        setText("ck-earth", fmtYears(s.t));
+        setText("ck-ship", fmtYears(s.tau));
+        var leg = data.legs[s.leg];
+        setText("ck-leg", leg ? leg.label : "");
+        setText("ck-phase", s.phase || "–");
+        setText("ck-accel", s.accel > 0 ? "tah " + fmtNumber(s.accel / 9.80665, 2) + " g" : "motory vypnuty");
+
+        drawThrottle(s.accel / 9.80665);
+
+        var sw = document.getElementById("sky-rest");
+        if (sw && sw.getAttribute("aria-pressed") !== String(!!rest)) { sw.setAttribute("aria-pressed", String(!!rest)); }
+    }
+
     // ---- natočení koule podle hvězdné mapy ----
     function sphereCamera(cam) {
         var e = (cam && cam.eye) || { x: 1.2, y: 1.2, z: 0.7 };
@@ -347,12 +643,35 @@
         window.Plotly.relayout(sphere, { "scene.camera": sphereCamera(map._fullLayout.scene.camera) });
     }
 
-    function applyToGraphs(data, s, gravity, sky, skyRange) {
+    /**
+     * Uloží aktuální natočení kamery 3D mapy do gd.layout.
+     *
+     * Plotly.restyle u 3D scény volá scene.plot() -> setViewport(), které kameru
+     * nastaví podle gd.layout.scene.camera. Plotly ale živou kameru ukládá jen
+     * při puštění myši, a to do objektu layoutu z doby vzniku scény – po
+     * překreslení figury z Dashe (téma, trasa, výběr hvězdy) je to už jiný objekt.
+     * Bez této synchronizace by každé tiknutí přehrávání vrátilo pohled zpět
+     * a mapu by nešlo za běhu otáčet.
+     */
+    function keepCamera(gd) {
+        var scene = gd._fullLayout && gd._fullLayout.scene && gd._fullLayout.scene._scene;
+        if (!scene || !scene.getCamera || !gd.layout) { return; }
+        gd.layout.scene = gd.layout.scene || {};
+        gd.layout.scene.camera = scene.getCamera();
+    }
+
+    function applyToGraphs(data, s, gravity, sky, skyRange, rest) {
         if (!window.Plotly) { return; }
         linkCameras();
         drawGravity(gravity);
-        drawSky(sky, skyRange);
+        drawSky(sky, skyRange, rest);
+        drawCockpit(data, s, sky, rest);
         var map = plotDiv("star-map");
+        if (map && map.on && !map._hmKeepCamera) {
+            // I po otočení bez přehrávání: nová figura ze serveru (uirevision) převezme tento pohled.
+            map._hmKeepCamera = true;
+            map.on("plotly_relayout", function () { keepCamera(map); });
+        }
         if (map && map.data.length > 1) {
             // Stopa 0 = loď, stopa 1 = uražená dráha (průchozí body + aktuální poloha).
             var tx = [], ty = [], tz = [];
@@ -360,6 +679,7 @@
                 if (data.waypoint_x[k] < s.x) { tx.push(p[0]); ty.push(p[1]); tz.push(p[2]); }
             });
             tx.push(s.px); ty.push(s.py); tz.push(s.pz);
+            keepCamera(map);
             window.Plotly.restyle(map, { x: [[s.px], tx], y: [[s.py], ty], z: [[s.pz], tz] }, [0, 1]);
         }
         moveNowLine("clocks", s.t);
@@ -374,7 +694,7 @@
 
     function drawLatest() {
         framePending = false;
-        if (latest) { applyToGraphs(latest.data, latest.state, latest.gravity, latest.sky, latest.skyRange); }
+        if (latest) { applyToGraphs(latest.data, latest.state, latest.gravity, latest.sky, latest.skyRange, latest.rest); }
     }
 
     function requestDraw() {
@@ -429,14 +749,15 @@
              * trajektorií i přepnutím záložky (grafy v nové záložce se teprve
              * vykreslují, proto se úprava zopakuje s malým zpožděním).
              */
-            syncClock: function (clock, data, tab, catalog, skyRange, themeMode) {
+            syncClock: function (clock, data, tab, catalog, skyRange, themeMode, restClicks) {
                 var nu = window.dash_clientside.no_update;
                 if (!data) { return Array(16).fill(nu); }
                 var s = stateAt(data.columns, clock || 0);
                 var stars = starsFrom(catalog);
                 var gravity = gravityAt(stars, s);
                 var sky = skyAt(stars, s, data.leg_dirs[s.leg]);
-                latest = { data: data, state: s, gravity: gravity, sky: sky, skyRange: skyRange };
+                latest = { data: data, state: s, gravity: gravity, sky: sky, skyRange: skyRange,
+                           rest: (restClicks || 0) % 2 === 1 };
                 requestDraw();
                 var trig = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
                 if (trig.indexOf("clock.") !== 0) {

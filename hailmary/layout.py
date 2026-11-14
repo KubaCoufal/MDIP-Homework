@@ -158,6 +158,33 @@ def _map_tab() -> dcc.Tab:
                    ], className="map-layout"))
 
 
+def _cockpit() -> html.Div:
+    """Kokpit: okno s oblohou (graf ``sky`` + rám kreslený JavaScriptem) a palubní deska.
+
+    Rám okna (``cockpit-frame``) a přístroje (``cockpit-gauges``) vykresluje
+    ``assets/clientside.js`` – rám musí sedět přesně na kruh polárního grafu,
+    jehož poloha a poloměr závisí na šířce okna prohlížeče.
+    """
+    return html.Div([
+        html.Div([
+            dcc.Graph(id="sky", figure=figures.sky_figure(), config={"displayModeBar": False}),
+            html.Div(id="cockpit-frame", className="cockpit-frame", **{"aria-hidden": "true"}),
+        ], className="cockpit-window"),
+        html.Div([
+            html.Div(id="cockpit-gauges", className="cockpit-gauges"),
+            html.Div([
+                html.Button([html.Span(className="ck-toggle"), " Polohy bez relativity"],
+                            id="sky-rest", n_clicks=0, className="ck-switch",
+                            title="Ukáže, kde by hvězdy byly vidět z lodi v klidu"),
+                html.Div(id="cockpit-throttle", className="ck-throttle", title="Tah motorů"),
+                html.Div([html.Span(className="ck-led ck-led--on"), html.Span(className="ck-led"),
+                          html.Span(className="ck-led ck-led--blink"), html.Span(className="ck-led ck-led--on")],
+                         className="ck-leds", **{"aria-hidden": "true"}),
+            ], className="cockpit-switches"),
+        ], className="cockpit-console"),
+    ], className="cockpit")
+
+
 def _sky_tab() -> dcc.Tab:
     """Záložka „Pohled z lodi“: obloha zkreslená relativistickou aberací a Dopplerovým jevem."""
     side = html.Div([
@@ -180,16 +207,15 @@ Hvězdy vpředu mají vyšší frekvenci – jsou **modřejší a jasnější**,
 Barva bodu odpovídá posunuté teplotě T′ = D · T, velikost posunuté jasnosti.
 
 Zkuste spustit přehrávání: při zrychlování se obloha stahuje dopředu, po obratu se
-zase rozevírá. Polohy bez relativity zapnete v legendě grafu.
+zase rozevírá. Polohy bez relativity zapnete přepínačem na palubní desce.
 """, className="field-hint"),
     ], className="side-panel")
     return dcc.Tab(label="Pohled z lodi", value="sky", className="tab", selected_className="tab--selected",
                    children=html.Div([
                        html.Div([
-                           html.Div([dcc.Graph(id="sky", figure=figures.sky_figure(),
-                                               config={"displaylogo": False}),
-                                     html.P("Střed = přímo vpřed, okraj = přímo za lodí. Hvězdy jsou "
-                                            "kreslené z polohy lodi v aktuálním čase mise.",
+                           html.Div([_cockpit(),
+                                     html.P("Střed okna (zaměřovač) = přímo vpřed, okraj = přímo za lodí. "
+                                            "Hvězdy jsou kreslené z polohy lodi v aktuálním čase mise.",
                                             className="note")], className="card"),
                            side,
                        ], className="sky-layout"),
@@ -555,11 +581,13 @@ def build_layout(catalog: pd.DataFrame, catalog_warnings: list[str]) -> html.Div
         dcc.Store(id="tour-step", data=None),
         dcc.Store(id="tour-steps", data=TOUR_STEPS),
         html.Header([
+            html.Div(className="mission-patch", role="img", **{"aria-label": "Emblém mise Hail Mary"}),
             html.Div([
+                html.Div("Palubní počítač · záznam mise k Tau Ceti", className="header-kicker"),
                 html.H1("Project Hail Mary: fyzika mise"),
                 html.P("Relativistická cesta k Tau Ceti, palivo z astrofága a šíření nákazy mezi hvězdami. "
                        "Interaktivní simulace podle knihy Andyho Weira a filmu z roku 2026."),
-            ]),
+            ], className="header-text"),
             html.Div([
                 html.Button("? Prohlídka", id="tour-start", className="btn btn-ghost", n_clicks=0,
                             title="Krátká prohlídka všech částí dashboardu"),
