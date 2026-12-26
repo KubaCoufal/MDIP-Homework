@@ -227,7 +227,7 @@ def _style_scene(fig: go.Figure, height: int, uirevision: str) -> None:
     )
 
 
-SKY_HEIGHT = 620
+SKY_HEIGHT = 680
 
 
 @theme.themed
@@ -257,17 +257,19 @@ def sky_figure() -> go.Figure:
     fig.add_trace(go.Scatterpolar(r=[], theta=[], mode="text", showlegend=False, hoverinfo="skip",
                                   textposition="top center", textfont=dict(color=theme.SKY_INK, size=12)))
     fig.update_layout(
-        height=SKY_HEIGHT, margin=dict(l=40, r=40, t=30, b=30), uirevision="sky",
-        paper_bgcolor=theme.SURFACE,
-        legend=dict(orientation="h", y=-0.02, yanchor="top", x=0.5, xanchor="center"),
+        # Okolí kruhu zakrývá rám okna kokpitu (assets/clientside.js), proto bez legendy –
+        # polohy bez relativity zapíná přepínač na palubní desce.
+        # Okraje nahoře a dole: místo pro strop a palubní desku kokpitu.
+        height=SKY_HEIGHT, margin=dict(l=28, r=28, t=64, b=84), uirevision="sky",
+        paper_bgcolor=theme.SKY_BG, showlegend=False,
         polar=dict(
             bgcolor=theme.SKY_BG,
             radialaxis=dict(range=[0, 180], tickvals=[30, 60, 90, 120, 150, 180],
                             ticktext=["30°", "60°", "90° (bok)", "120°", "150°", "180° (za lodí)"],
-                            gridcolor=theme.SKY_GRID, linecolor=theme.SKY_GRID,
-                            tickfont=dict(color=theme.MUTED, size=11),
+                            gridcolor=theme.SKY_HUD_DIM, linecolor=theme.SKY_HUD,
+                            tickfont=dict(color=theme.SKY_HUD_TEXT, size=11, family="JetBrains Mono, Consolas, monospace"),
                             angle=90, tickangle=90),
-            angularaxis=dict(showticklabels=False, gridcolor=theme.SKY_GRID_2, linecolor=theme.SKY_GRID, ticks=""),
+            angularaxis=dict(showticklabels=False, gridcolor=theme.SKY_HUD_DIM, linecolor=theme.SKY_HUD, ticks=""),
         ),
     )
     return fig
