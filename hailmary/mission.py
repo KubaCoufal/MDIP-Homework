@@ -176,8 +176,10 @@ def simulate_mission(legs: Sequence[Leg], positions: Mapping[int, np.ndarray],
         if not np.isfinite(plan.ship_time_yr):
             raise MissionError(f"Etapa {index + 1} ({leg.label}): bez paliva se loď nerozjede.")
 
+        # při příletu může ještě zbýt palivo
         final_mass = (dry_mass_kg + leg.fuel_kg) / plan.mass_ratio if limited else dry_mass_kg
         trip = simulate_trip(plan, final_mass, n_points_per_leg)
+        # x je uletěná dráha, ne souřadnice na mapě
         direction = (b - a) / distance
         frame = pd.DataFrame({
             "t": t0 + trip["t"], "tau": tau0 + trip["tau"], "x": x0 + trip["x"],
