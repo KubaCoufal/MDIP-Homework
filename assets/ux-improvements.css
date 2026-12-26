@@ -1,14 +1,13 @@
 /* ============================================================
-   UX IMPROVEMENTS – Project Hail Mary dashboard
-   Theme-aware (Dark & Light modes), unified Sticky Control Bar,
-   sleek typography and micro-interactions.
+   UX vylepšení – Project Hail Mary dashboard
+   Podpora tmavého i světlého režimu, sbalitelný panel mise,
+   přichycená lišta hodin a KPI, typografie a mikrointerakce.
+   Bez externích fontů z internetu (100% offline provoz).
    ============================================================ */
 
-/* ---- 1. Modern Typography (Inter) ------------------------- */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
+/* ---- 1. Typografie (systémové písmo pro offline běh) ------- */
 body {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14.5px;
   line-height: 1.55;
   transition: background-color 0.25s ease, color 0.25s ease;

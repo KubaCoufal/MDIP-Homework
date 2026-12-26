@@ -189,7 +189,6 @@ def _clean(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
         warnings.append(f"Vyřazeno {int(suspicious.sum())} podezřelých záznamů ({names}): "
                         "obří třída svítivosti neodpovídá jasnosti.")
         df = df[~suspicious]
-    df = df.drop(columns=["quality_flag"], errors="ignore")
 
     # Hmotnost pro gravitační kompas: vlastní sloupec mass_sun má přednost před odhadem.
     estimated = [estimate_mass_sun(m, lum, c) for m, lum, c in

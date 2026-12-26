@@ -19,7 +19,7 @@ Poté otevřete v prohlížeči **http://127.0.0.1:8050/**. Aplikace běží lok
 připojení k internetu. Ukončení: `Ctrl+C`.
 
 Odkaz přímo na záložku: `http://127.0.0.1:8050/?tab=relativity`
-(hodnoty `map`, `relativity`, `propulsion`, `astrophage`, `data`).
+(hodnoty `map`, `sky`, `relativity`, `propulsion`, `astrophage`, `data`).
 
 ## Testy
 

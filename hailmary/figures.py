@@ -8,8 +8,9 @@ testovat i používat samostatně (např. v Jupyter notebooku).
 Konvence pro rychlé překreslení: grafy, které ukazují aktuální okamžik
 mise, mají svislou čáru „teď“ vždy jako **první tvar** (``layout.shapes[0]``)
 a hvězdná mapa má polohu lodi vždy jako **první dvě stopy** (traces 0 a 1).
-Callback hodin mise pak mění jen tyto prvky pomocí ``dash.Patch`` místo
-přenosu celého grafu – posun posuvníku je proto plynulý.
+Clientside callback hodin mise (``assets/clientside.js``) pak mění jen tyto
+prvky přímo v prohlížeči přes ``Plotly.restyle`` a ``Plotly.relayout`` místo
+překreslování celých grafů na serveru – posun posuvníku je proto plynulý.
 """
 
 from __future__ import annotations
@@ -101,15 +102,14 @@ def star_map(catalog: pd.DataFrame, routes: list[dict], ship_xyz: tuple[float, f
 
 def _add_ship(fig: go.Figure, ship_xyz, travelled: np.ndarray, color: str) -> None:
     """Přidá loď (stopa 0) a uraženou dráhu (stopa 1)."""
-    ship_color = color
     fig.add_trace(go.Scatter3d(
         x=[ship_xyz[0]], y=[ship_xyz[1]], z=[ship_xyz[2]], mode="markers", name="Hail Mary (teď)",
-        marker=dict(size=9, color=ship_color, symbol="diamond", line=dict(color=theme.INK, width=2)),
+        marker=dict(size=9, color=color, symbol="diamond", line=dict(color=theme.INK, width=2)),
         hovertemplate="<b>Hail Mary</b><br>x %{x:.2f} ly, y %{y:.2f} ly, z %{z:.2f} ly<extra></extra>",
     ))
     fig.add_trace(go.Scatter3d(
         x=travelled[:, 0], y=travelled[:, 1], z=travelled[:, 2], mode="lines",
-        name="Uražená dráha", line=dict(color=ship_color, width=7), hoverinfo="skip",
+        name="Uražená dráha", line=dict(color=color, width=7), hoverinfo="skip",
     ))
 
 
@@ -154,7 +154,6 @@ def _add_stars(fig: go.Figure, catalog: pd.DataFrame, color_mode: str,
                 customdata=catalog["hyg_id"][mask], text=hover[mask],
                 hovertemplate="%{text}<extra></extra>",
             ))
-
 
 
 def _add_spread_tree(fig: go.Figure, catalog: pd.DataFrame, edges: list[tuple[int, int]]) -> None:
@@ -655,6 +654,14 @@ def solar_figure(with_taumoeba: pd.DataFrame, without: pd.DataFrame,
     """Svítivost Slunce a změna teploty Země se zásahem taumébou i bez něj.
 
     Dva grafy nad sebou se společnou časovou osou (jiné jednotky).
+
+    Args:
+        with_taumoeba: Časová řada modelu ``astrophage.solar_dimming`` se zásahem.
+        without: Časová řada modelu ``astrophage.solar_dimming`` bez zásahu.
+        release_year: Rok vypuštění tauméby (svislá čára) nebo ``None``.
+
+    Returns:
+        Figure se dvěma řádky a sdílenou časovou osou.
     """
     c_astro, c_tau = theme.ENTITY_COLORS["astrophage"], theme.ENTITY_COLORS["taumoeba"]
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12,

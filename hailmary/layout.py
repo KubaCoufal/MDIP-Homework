@@ -8,7 +8,7 @@ Struktura stránky shora dolů:
    jasné, že ovlivňují všechny záložky.
 3. Hodiny mise – posuvník času s tlačítkem přehrávání.
 4. Řada ukazatelů (čas na Zemi, čas posádky, rychlost, γ, vzdálenost, hmotnost).
-5. Záložky: Hvězdná mapa · Dilatace času · Pohon a palivo · Astrofág · Data a zdroje.
+5. Záložky: Hvězdná mapa · Pohled z lodi · Dilatace času · Pohon a palivo · Astrofág · Data a zdroje.
 
 ID komponent jsou soustředěna v této části, callbacky na ně odkazují
 v ``callbacks.py``.

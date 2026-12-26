@@ -33,6 +33,12 @@ def accel_to_natural(accel_ms2: float) -> float:
 def g_to_ms2(accel_g: float) -> float:
     """Převede zrychlení v násobcích g na m/s².
 
+    Args:
+        accel_g: Zrychlení v násobcích normálního tíhového zrychlení g.
+
+    Returns:
+        Zrychlení v metrech za sekundu na druhou [m/s²].
+
     Example:
         >>> g_to_ms2(1.5)
         14.709975

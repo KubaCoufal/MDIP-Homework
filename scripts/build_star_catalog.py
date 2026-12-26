@@ -23,15 +23,15 @@ from pathlib import Path
 
 import pandas as pd
 
-# Kontrola kvality je sdílená s aplikací (platí i pro nahrané katalogy).
+# Kontrola kvality a převodní konstanta jsou sdílené s aplikací (platí i pro nahrané katalogy).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from hailmary.constants import PARSEC_LY  # noqa: E402
 from hailmary.stars import quality_issue  # noqa: E402
 
 HYG_URL = (
     "https://raw.githubusercontent.com/astronexus/HYG-Database/main/"
     "hyg/CURRENT/hygdata_v41.csv"
 )
-PARSEC_LY = 3.261563777  # 1 parsek ve světelných letech
 MAX_DISTANCE_LY = 20.0
 OUTPUT = Path(__file__).resolve().parent.parent / "data" / "stars_20ly.csv"
 

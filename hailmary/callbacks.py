@@ -31,6 +31,7 @@ from dash.exceptions import PreventUpdate
 from . import figures, theme
 from .astrophage import (simulate_nearest_spread, simulate_spread, solar_dimming, spread_curve,
                          spread_edges, star_infection_stats)
+from .constants import G_STANDARD
 from .formatting import fmt_mass, fmt_number, fmt_years
 from .layout import CUSTOM_SCENARIO, star_options
 from .mission import Leg, MissionError, leg_results_to_store, simulate_mission
@@ -74,6 +75,14 @@ def build_legs(scenario: Scenario | None, origin: int, dest: int, accel: float,
     Pokud start a cíl odpovídají scénáři, použijí se jeho etapy a ovladače
     upraví první letovou etapu. Jinak vznikne jednoduchá mise o jedné etapě.
 
+    Args:
+        scenario: Zvolený přednastavený scénář nebo ``None`` (vlastní nastavení).
+        origin: HYG id výchozí hvězdy.
+        dest: HYG id cílové hvězdy.
+        accel: Vlastní zrychlení lodi [m/s²].
+        fuel_kg: Dostupné palivo na startu [kg].
+        catalog: Aktuální katalog hvězd.
+
     Returns:
         Dvojice (etapy, zda se parametry liší od scénáře).
     """
@@ -98,7 +107,7 @@ def _legs_table(results: list[dict]) -> html.Table:
         rows.append(html.Tr([
             html.Td(str(r["index"] + 1)), html.Td(r["label"]),
             html.Td(f"{fmt_number(r['distance_ly'], 2)} ly" if travel else "–"),
-            html.Td(f"{fmt_number(r['accel_ms2'] / 9.80665, 2)} g" if travel else "–"),
+            html.Td(f"{fmt_number(r['accel_ms2'] / G_STANDARD, 2)} g" if travel else "–"),
             html.Td(fmt_years(r["ship_time_yr"])), html.Td(fmt_years(r["earth_time_yr"])),
             html.Td([status, html.Span(f" {r['source']}", className="muted")]),
         ]))
@@ -328,8 +337,9 @@ def register_callbacks(app: Dash) -> None:
         """Kliknutí do mapy vrstevnic nastaví zrychlení (osa y je v g)."""
         if not click or not click.get("points"):
             raise PreventUpdate
+        # Převod z násobků g zpět na m/s² a oříznutí do rozsahu posuvníku (1–30 m/s²).
         accel_g = click["points"][0]["y"]
-        return round(float(np.clip(accel_g * 9.80665, 1, 30)), 1)
+        return round(float(np.clip(accel_g * G_STANDARD, 1, 30)), 1)
 
     @app.callback(
         Output("selected-star", "data"), Output("star-info", "children"),

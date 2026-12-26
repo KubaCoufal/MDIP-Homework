@@ -10,6 +10,13 @@ NBSP = " "  # nezlomitelná mezera – oddělovač tisíců
 def fmt_number(value: float, decimals: int = 1) -> str:
     """Naformátuje číslo česky: mezera mezi tisíci, desetinná čárka.
 
+    Args:
+        value: Číselná hodnota k naformátování (``None`` a ``NaN`` se zobrazí jako ``–``).
+        decimals: Počet desetinných míst.
+
+    Returns:
+        Naformátovaný řetězec podle českých typografických pravidel.
+
     Example:
         >>> fmt_number(42921224.917, 0)
         '42\\xa0921\\xa0225'
@@ -38,6 +45,12 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
 def fmt_years(years: float) -> str:
     """Převede čas v letech na text „X let Y měsíců“.
 
+    Args:
+        years: Doba v juliánských letech.
+
+    Returns:
+        Česky vyskloňovaný text doby (např. ``"3 roky 9 měsíců"``), případně ``"nikdy"``.
+
     Example:
         >>> fmt_years(3.75)
         '3 roky 9 měsíců'
@@ -62,6 +75,12 @@ def fmt_years(years: float) -> str:
 
 def fmt_mass(kg: float) -> str:
     """Hmotnost v tunách s vhodnou přesností.
+
+    Args:
+        kg: Hmotnost v kilogramech [kg].
+
+    Returns:
+        Hmotnost převedená na tuny (celá čísla od 100 t výše, jinak 1 desetinné místo).
 
     Example:
         >>> fmt_mass(2_100_000)

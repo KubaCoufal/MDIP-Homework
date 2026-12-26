@@ -23,6 +23,12 @@ from .relativity import plan_trip
 def mass_ratio_for_rapidity(delta_rapidity: float) -> float:
     """Poměr počáteční a konečné hmotnosti pro změnu rapidity Δη.
 
+    Args:
+        delta_rapidity: Celková změna rapidity Δη během letu (bezrozměrná).
+
+    Returns:
+        Poměr hmotností m₀ / m₁ = exp(Δη).
+
     Example:
         >>> round(mass_ratio_for_rapidity(np.log(21.0)), 6)
         21.0
@@ -54,6 +60,12 @@ def max_peak_beta(mass_ratio: float) -> float:
     Polovina rapidity slouží k rozjezdu a polovina k brzdění, takže
     η_max = ln(R)/2 a v/c = tanh(η_max) = (R − 1)/(R + 1).
 
+    Args:
+        mass_ratio: Poměr počáteční a konečné hmotnosti R = m₀ / m₁ (≥ 1).
+
+    Returns:
+        Maximální dosažitelná rychlost jako zlomek rychlosti světla [c].
+
     Example:
         >>> round(max_peak_beta(21.0), 6)       # 2 000 t paliva, 100 t loď
         0.909091
@@ -67,6 +79,13 @@ def fuel_flow_kg_s(mass_kg: float, accel_ms2: float) -> float:
     Plyne z tahu F = ṁ·c a druhého Newtonova zákona v okamžité klidové
     soustavě lodi.
 
+    Args:
+        mass_kg: Okamžitá celková hmotnost lodi včetně paliva [kg].
+        accel_ms2: Vlastní zrychlení lodi [m/s²].
+
+    Returns:
+        Hmotnostní průtok paliva [kg/s].
+
     Example:
         >>> round(fuel_flow_kg_s(2_100_000, 15.0) * 1000, 1)   # g/s při startu
         105.1
@@ -78,6 +97,13 @@ def mass_from_fuel_flow(flow_kg_s: float, accel_ms2: float) -> float:
     """Okamžitá hmotnost lodi odvozená ze spotřeby a zrychlení, m = ṁ·c / a.
 
     Použito pro odhad prázdné hmotnosti lodi z údajů na obrazovce ve filmu.
+
+    Args:
+        flow_kg_s: Naměřená spotřeba paliva [kg/s].
+        accel_ms2: Vlastní zrychlení lodi [m/s²].
+
+    Returns:
+        Odvozená okamžitá hmotnost lodi [kg].
 
     Example:
         >>> round(mass_from_fuel_flow(0.00604, 15.0))    # film: 6,04 g/s
