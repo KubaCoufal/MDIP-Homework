@@ -274,6 +274,7 @@ def state_at_earth_time(trajectory: pd.DataFrame, earth_time_yr: float) -> dict:
     numeric = [c for c in trajectory.select_dtypes("number").columns if c not in ("t", "leg")]
     state = {col: float(np.interp(t, trajectory["t"], trajectory[col])) for col in numeric}
     state["t"] = t
+    # když se časy sejdou bereme první záznam
     index = min(int(np.searchsorted(trajectory["t"].to_numpy(), t, side="left")), len(trajectory) - 1)
     state["phase"] = trajectory["phase"].iloc[index]
     if "leg" in trajectory:

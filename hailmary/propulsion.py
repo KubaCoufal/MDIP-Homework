@@ -70,6 +70,7 @@ def max_peak_beta(mass_ratio: float) -> float:
         >>> round(max_peak_beta(21.0), 6)       # 2 000 t paliva, 100 t loď
         0.909091
     """
+    # půlka změny rapidity padne na brzdění
     return float(np.tanh(np.log(mass_ratio) / 2.0))
 
 

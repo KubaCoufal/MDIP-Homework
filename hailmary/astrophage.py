@@ -192,6 +192,7 @@ def simulate_nearest_spread(positions_ly: np.ndarray, star_ids: np.ndarray, orig
         if free.size == 0:
             target[source] = -1
             return
+        # volná je i hvězda ke který už něco letí
         nearest = int(free[np.argmin(dist[source, free])])
         target[source] = nearest
         heapq.heappush(queue, (start + dist[source, nearest] / speed_c, nearest, source))
