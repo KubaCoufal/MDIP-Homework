@@ -33,6 +33,7 @@ python -m unittest discover tests
 |---|---|
 | `app.py` | vstupní bod aplikace |
 | `hailmary/` | fyzikální modely, grafy, rozvržení a callbacky |
+| `assets/` | klientské skripty (20 FPS animace, kokpit, 3D Rocky) a styly (tmavý/světlý režim) |
 | `data/stars_20ly.csv` | katalog 108 hvězd do 20 ly (z HYG v4.1) |
 | `scripts/build_star_catalog.py` | znovusestavení katalogu z databáze HYG |
 | `simulation_figures.md` | referenční hodnoty z knihy a filmu se zdroji |
